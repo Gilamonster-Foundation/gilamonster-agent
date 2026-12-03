@@ -70,3 +70,13 @@ plugins-protocol = { path = "../newt-agent/plugins-protocol" }
 #
 # [build]
 # target-dir = "target"
+
+
+# --- OpenShell feature (sandboxed agent panes) --------------------------------
+# `--features openshell` compiles the OpenShell Rust SDK in (git dep pinned by
+# rev in Cargo.toml once the feature lands). For LOCAL development against a
+# sibling OpenShell checkout, uncomment the patch below — same discipline as
+# the newt patch above.
+#
+# [patch."https://github.com/NVIDIA/OpenShell"]
+# openshell-sdk = { path = "../OpenShell/crates/openshell-sdk" }
