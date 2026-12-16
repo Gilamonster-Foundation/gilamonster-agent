@@ -1500,7 +1500,7 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
 
     // Hand off to the inherited TUI exactly as `gila code` does; the operator
     // engages the read-only floor in-session with `/mode hotseat`.
-    newt_tui::run_code(code_path(&path), false, None, None, None, None)
+    newt_tui::run_code(code_path(&path), false, None, None, None, None, None)
 }
 
 /// `gila code` — the inherited TUI, with the **opted-in capabilities auto-mounted**
@@ -1517,7 +1517,7 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
 fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     let entries = capabilities::agent_mcp_entries();
     if entries.is_empty() {
-        return newt_tui::run_code(code_path(&path), false, None, None, None, None);
+        return newt_tui::run_code(code_path(&path), false, None, None, None, None, None);
     }
     let mounted = entries.len();
     let base = gilamonster_agent::resolve_config()?;
@@ -1530,5 +1530,5 @@ fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     })?;
     std::env::set_var("NEWT_CONFIG", &session_path);
     eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
-    newt_tui::run_code(code_path(&path), false, None, None, None, None)
+    newt_tui::run_code(code_path(&path), false, None, None, None, None, None)
 }
