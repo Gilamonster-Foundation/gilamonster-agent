@@ -455,7 +455,7 @@ pub async fn drive_comment(
 mod tests {
     use super::*;
     use newt_core::agentic::SHELL_OBSERVATION_PREFIX;
-    use newt_core::{CaveatsExt, CountBoundExt};
+    use newt_policy::caveats::{CaveatsExt, CountBoundExt};
     use std::io::Write;
 
     fn test_config() -> TurnDriverConfig {
