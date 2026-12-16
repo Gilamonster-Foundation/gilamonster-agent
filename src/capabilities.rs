@@ -62,6 +62,11 @@ fn entry_for_with(g: &GilacapCmd, name: &str) -> McpServerEntry {
         oauth_client_id: None,
         oauth_scopes: None,
         oauth_callback_port: None,
+        oauth_callback_path: None,
+        oauth_resource: None,
+        suppress_import: false,
+        // newt hides a server's tools from the model without this grant.
+        model_access: true,
         // gila-owned wiring (the manifest the operator edited) — trusted config.
         trust: McpTrust::Trusted,
         origin: None,
@@ -457,6 +462,7 @@ mod tests {
         let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["confluence", "gl"]); // mogul (cli-only) excluded
         assert_eq!(entries[0].args, ["mcp", "confluence"]); // served via gilacap mcp
+        assert!(entries.iter().all(|e| e.model_access)); // else newt hides the tools
     }
 
     #[test]
@@ -477,6 +483,10 @@ mod tests {
             oauth_client_id: None,
             oauth_scopes: None,
             oauth_callback_port: None,
+            oauth_callback_path: None,
+            oauth_resource: None,
+            suppress_import: false,
+            model_access: false,
             trust: McpTrust::Trusted,
             origin: None,
         });
