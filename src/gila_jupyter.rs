@@ -884,6 +884,14 @@ pub struct RegistryTransaction {
     dirty: bool,
 }
 
+impl Drop for RegistryTransaction {
+    /// Unlock explicitly: closing the fd is not enough while a forked child
+    /// still holds a duplicate of it.
+    fn drop(&mut self) {
+        let _ = fs4::FileExt::unlock(&self.lock_file);
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LegacyServerRecord {
@@ -1499,23 +1507,14 @@ impl RegistryTransaction {
     where
         F: FnOnce(&mut fs::File, &[u8]) -> io::Result<()>,
     {
-        let Self {
-            data,
-            lock_file,
-            reg_path,
-            allocated_handles: _,
-            dirty,
-        } = self;
-
-        let result = if dirty {
-            atomic_write_registry_with(&reg_path, &data, writer)
+        let result = if self.dirty {
+            atomic_write_registry_with(&self.reg_path, &self.data, writer)
         } else {
             Ok(())
         };
 
-        // Keep the exact handle that acquired the lock alive until the atomic
-        // replacement (or its failure) has completed.
-        drop(lock_file);
+        // Unlock only after the atomic replacement (or its failure) has completed.
+        drop(self);
         result
     }
 }
@@ -1846,6 +1845,21 @@ mod registry_tests {
         .expect("a 7 s wait must outlast a holder released at 6 s");
         assert!(holder.is_none(), "acquired before the holder released");
         assert!(now.get() >= release_at);
+    }
+
+    /// Regression: the lock was released only by closing its fd, and a flock
+    /// outlives that close while a duplicate exists (a child forked by another
+    /// thread, before its exec). `try_clone` stands in for the child.
+    #[cfg(unix)]
+    #[test]
+    fn dropping_a_transaction_unlocks_despite_a_duplicated_fd() {
+        let tmp = TempDir::new().expect("temp dir");
+        let store = test_store(&tmp);
+        let holder = store.begin_transaction().expect("holder");
+        let _inherited = holder.lock_file.try_clone().expect("dup");
+        drop(holder);
+        let waiter = open_lock_file(&store.lock_path()).expect("waiter handle");
+        fs4::FileExt::try_lock(&waiter).expect("lock must be free after drop");
     }
 
     /// The same policy gives up exactly at its configured bound (virtual time)
