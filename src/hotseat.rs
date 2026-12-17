@@ -60,9 +60,10 @@
 //! (real-tty TUI launch + the filesystem write) is the only by-design-uncovered
 //! surface, mirroring the carve-out `gila follow` / `gila cowork` use.
 
-use newt_core::config::ModeConfig;
 use newt_core::mcp::{McpServerEntry, McpTrust, TransportKind};
-use newt_core::{Config, NamedPermissionPreset};
+use newt_core::Config;
+use newt_policy::posture::ModeConfig;
+use newt_policy::NamedPermissionPreset;
 
 /// The name of the hotseat mode (`[modes.hotseat]`) the operator engages with
 /// `/mode hotseat`. Also the key gila writes into the composed config.
@@ -166,6 +167,11 @@ pub fn modulex_mcp_entry() -> McpServerEntry {
         oauth_client_id: None,
         oauth_scopes: None,
         oauth_callback_port: None,
+        oauth_callback_path: None,
+        oauth_resource: None,
+        suppress_import: false,
+        // newt hides a server's tools from the model without this grant.
+        model_access: true,
         // gila-owned wiring, minted here (not a borrowed overlay) — trusted.
         trust: McpTrust::Trusted,
         origin: None,
@@ -275,7 +281,8 @@ pub fn hotseat_notice(skill: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use newt_core::{Caveats, CaveatsExt};
+    use newt_core::Caveats;
+    use newt_policy::caveats::CaveatsExt;
 
     // --- the read-only floor (ties to #307's clamp) -------------------------
 
@@ -326,6 +333,10 @@ mod tests {
     #[test]
     fn modulex_mcp_entry_is_a_valid_stdio_server() {
         let entry = modulex_mcp_entry();
+        assert!(
+            entry.model_access,
+            "newt hides the tools without this grant"
+        );
         assert_eq!(entry.name, MODULEX_MCP_NAME);
         assert_eq!(entry.transport, TransportKind::Stdio);
         assert_eq!(entry.command.as_deref(), Some(MODULEX_MCP_COMMAND));
@@ -467,6 +478,10 @@ mod tests {
             oauth_client_id: None,
             oauth_scopes: None,
             oauth_callback_port: None,
+            oauth_callback_path: None,
+            oauth_resource: None,
+            suppress_import: false,
+            model_access: false,
             trust: McpTrust::Trusted,
             origin: None,
         });
