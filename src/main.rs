@@ -134,7 +134,7 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // (#307 preset) + the triage skill + the modulex MCP search surface onto
         // the operator's config, write it to a session file, point newt at it,
         // and hand off to the inherited TUI. The operator engages the clamp with
-        // `/mode hotseat`. All composition logic is in `hotseat.rs` (unit-tested);
+        // `/settings posture hotseat`. All composition logic is in `hotseat.rs` (unit-tested);
         // this arm owns only the config write + TUI hand-off (the by-design-
         // uncovered surface, same carve-out as `gila code`).
         Command::Hotseat { path, skill } => run_hotseat(path, skill),
@@ -1468,10 +1468,10 @@ fn run_cowork(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
 ///    `$NEWT_CONFIG` at it — the highest-precedence config source newt resolves —
 ///    so the inherited TUI sees the hotseat mode/preset/MCP alongside everything
 ///    the operator already had.
-/// 4. Print the [`hotseat_notice`] (read-only contract + the `/mode hotseat`
+/// 4. Print the [`hotseat_notice`] (read-only contract + the `/settings posture hotseat`
 ///    engage step) and hand off to newt's TUI exactly as `gila code` does.
 ///
-/// The read-only authority FLOOR is engaged in-session with `/mode hotseat`
+/// The read-only authority FLOOR is engaged in-session with `/settings posture hotseat`
 /// (newt #307): the preset clamp is `meet`-ed into the session authority and
 /// wins over `--yolo` / session grants. The config write + TUI hand-off are the
 /// only by-design-uncovered lines (they need a real tty + a writable session
@@ -1499,7 +1499,7 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
     print!("{}", hotseat_notice(&skill));
 
     // Hand off to the inherited TUI exactly as `gila code` does; the operator
-    // engages the read-only floor in-session with `/mode hotseat`.
+    // engages the read-only floor in-session with `/settings posture hotseat`.
     newt_tui::run_code(code_path(&path), false, None, None, None, None)
 }
 
