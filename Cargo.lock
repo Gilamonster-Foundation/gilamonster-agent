@@ -63,9 +63,9 @@ dependencies = [
 
 [[package]]
 name = "agent-bridle"
-version = "0.8.0-rc.9"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f27faa912617f157cbecd4195a042a205e9ce0a959dfaaaec0232e937b2067e"
+checksum = "17c0f962f8a1e5a1e9ff20efaecec28fa449c128834c2c4bef4485e1e313b23a"
 dependencies = [
  "agent-bridle-core",
  "agent-bridle-tool-shell",
@@ -74,9 +74,9 @@ dependencies = [
 
 [[package]]
 name = "agent-bridle-core"
-version = "0.8.0-rc.9"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f693ec499ecb255063c1daa255a181335943a6cb623f2288aed6bf9027a0e2f"
+checksum = "44d21c7cdbba5b651f040bc7d557c8ede627e107cbaa56dd2973ab7bdbe0484d"
 dependencies = [
  "agent-bridle-fdguard",
  "agent-mesh-protocol",
@@ -91,25 +91,28 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "toml 0.8.23",
+ "toml 1.2.0+spec-1.1.0",
 ]
 
 [[package]]
 name = "agent-bridle-fdguard"
-version = "0.8.0-rc.9"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a6e8446c9c6683444503e5bba6f024e1a61d439e54f784fa69821f910934a3b"
+checksum = "fadaaa4b21811b9ab778134977c15e876704efbfa28743e63052e941e21794aa"
 dependencies = [
+ "cc",
  "libc",
  "linux-raw-sys 0.12.1",
+ "mach2",
  "seccompiler",
+ "tempfile",
 ]
 
 [[package]]
 name = "agent-bridle-tool-shell"
-version = "0.8.0-rc.9"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a7042b758d2f6996e2d486087d6ae82ed794644d69003aa064d6a0c7a7e376d"
+checksum = "211db8e27cf5811be6b5fbe7b89674b837562981da6fa6456ac2cfc7bb7ae19c"
 dependencies = [
  "agent-bridle-core",
  "agent-bridle-fdguard",
@@ -132,9 +135,9 @@ dependencies = [
 
 [[package]]
 name = "agent-bridle-tool-web"
-version = "0.8.0-rc.9"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0dbcd8dd18fa3e27b1eb1cb665cdd6434965e41191fd14a0b379d62af4b31d1d"
+checksum = "1c442c2d1e1b0df29f66c389513fffaf7ca25865cf81d4e9f9b10272848a03b1"
 dependencies = [
  "agent-bridle-core",
  "anyhow",
@@ -151,8 +154,8 @@ dependencies = [
 
 [[package]]
 name = "agent-frame"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "content-addressable",
  "serde",
@@ -181,8 +184,8 @@ dependencies = [
 
 [[package]]
 name = "agent-toolchain"
-version = "0.1.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.1.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "agent-mesh-protocol",
  "content-addressable",
@@ -751,33 +754,33 @@ dependencies = [
 
 [[package]]
 name = "brush-ocap-builtins"
-version = "0.3.0-rc.1"
+version = "0.3.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef31649a0d9d146f726b087fa8bf96f77a0573785b7885b57eea4ef76086edc5"
+checksum = "1d38d3ba4ae1c6ff6d7d26fb959cda0ebe1fdcc0fda9434731d1516ff44bc21e"
 dependencies = [
  "brush-ocap-core",
  "brush-ocap-parser",
+ "brush-ocap-winnow-args-adapter",
  "cfg-if",
- "chrono",
- "clap",
- "fancy-regex 0.19.2",
- "itertools 0.14.0",
- "nix 0.31.3",
+ "fancy-regex 0.21.0",
+ "itertools 0.16.0",
+ "nix 0.32.0",
  "procfs",
- "rlimit",
+ "rlimit 0.12.0",
  "strum 0.28.0",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
  "utf8-chars",
- "uucore",
+ "uucore 0.12.0",
+ "winnow-args",
 ]
 
 [[package]]
 name = "brush-ocap-core"
-version = "0.6.0-rc.1"
+version = "0.6.0-rc.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "254f9aee8108d7d44ce2d3b780e78e1615e7f03530e3f03a6ff96b7cdf6f7160"
+checksum = "80f3846a9303e7eb83be0bcd6b965ed185849d314acbb2fb1e96121eac708435"
 dependencies = [
  "async-recursion",
  "async-trait",
@@ -786,23 +789,24 @@ dependencies = [
  "cached",
  "cfg-if",
  "check_elevation",
- "chrono",
- "clap",
  "color-print",
  "command-fds",
- "fancy-regex 0.19.2",
+ "fancy-regex 0.21.0",
  "futures",
  "getrandom 0.4.3",
  "hostname",
  "inherent",
- "itertools 0.14.0",
+ "itertools 0.16.0",
+ "jiff 1.1.1",
  "libc",
- "nix 0.31.3",
+ "nix 0.32.0",
  "normalize-path",
  "rand 0.10.3",
  "rpds",
+ "rustix 1.1.6",
  "strum 0.28.0",
  "strum_macros 0.28.0",
+ "terminal_size",
  "terminfo",
  "thiserror 2.0.21",
  "tokio",
@@ -814,9 +818,9 @@ dependencies = [
 
 [[package]]
 name = "brush-ocap-coreutils-builtins"
-version = "0.2.0-rc.1"
+version = "0.2.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f255c7809e999d0d0b2287d148c940dc9fda1706698021db1cd62e23976b7ff5"
+checksum = "61b34085e7874c119cb9c5675e5df6510830c23f98c6c4c450687f503702d780"
 dependencies = [
  "uu_cat",
  "uu_echo",
@@ -824,14 +828,14 @@ dependencies = [
  "uu_ls",
  "uu_sort",
  "uu_wc",
- "uucore",
+ "uucore 0.13.0",
 ]
 
 [[package]]
 name = "brush-ocap-parser"
-version = "0.5.0-rc.1"
+version = "0.5.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "412e7fc966952d2f7238a1ace1d216d404489d5cd26adf39c4800149f642badf"
+checksum = "0a1ac399126d18207e800c15106025b696cfb939c8e5468eadbb24de7534f6de"
 dependencies = [
  "bon",
  "cached",
@@ -842,6 +846,16 @@ dependencies = [
  "tracing",
  "utf8-chars",
  "uuid",
+]
+
+[[package]]
+name = "brush-ocap-winnow-args-adapter"
+version = "0.1.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "daf1619a137d06fc576d115278a77260cf0bffa0e7926e7b30d54cb9a2eb0041"
+dependencies = [
+ "brush-ocap-core",
+ "winnow-args",
 ]
 
 [[package]]
@@ -1022,11 +1036,11 @@ dependencies = [
 
 [[package]]
 name = "check_elevation"
-version = "0.2.7"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7fe1fbbd8bd3174109071530f12932ff471eeff30d83e9c485d6ff424ac534b"
+checksum = "b8bd5a44e782b910d9336320487a74e7a8256741c1485332608d014d3c2864e7"
 dependencies = [
- "windows 0.51.1",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2013,9 +2027,9 @@ dependencies = [
 
 [[package]]
 name = "fancy-regex"
-version = "0.19.2"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d301f5bf187b3c295fce6468d3875037a0bccc5f6b151c63cac2f85babf21912"
+checksum = "f4c0c707940e9d2a4b631e00c38ca68e562893adadfb411ec81e4dad22e052f2"
 dependencies = [
  "bit-set 0.8.0",
  "regex-automata",
@@ -3079,7 +3093,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core",
 ]
 
 [[package]]
@@ -3572,18 +3586,18 @@ dependencies = [
 
 [[package]]
 name = "itertools"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
+checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
 dependencies = [
  "either",
 ]
 
 [[package]]
 name = "itertools"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
 dependencies = [
  "either",
 ]
@@ -3601,13 +3615,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ac703058abac89e5c39b0b879dce2b6b14a4ba36600c7e7e3d0c60a6883ef3c"
 dependencies = [
  "defmt",
- "jiff-core",
- "jiff-static",
- "jiff-tzdb-platform",
+ "jiff-core 0.1.2",
+ "jiff-static 0.2.39",
+ "jiff-tzdb-platform 0.1.3",
  "log",
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core 1.1.1",
+ "jiff-static 1.1.1",
+ "jiff-tzdb-platform 1.0.0",
+ "js-sys",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -3622,6 +3654,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
 name = "jiff-icu"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3629,7 +3670,7 @@ checksum = "0635c26744fc68e8fbc6120ba5af632d1eef6f4e951a665509c0a4552caa513f"
 dependencies = [
  "icu_calendar",
  "icu_time",
- "jiff",
+ "jiff 0.2.39",
 ]
 
 [[package]]
@@ -3638,10 +3679,22 @@ version = "0.2.39"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dc32470c67eb7d0e9ccb74303fa925313dc04cecb1aa048beaa6f391e36a93d"
 dependencies = [
- "jiff-core",
+ "jiff-core 0.1.2",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core 1.1.1",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -3651,12 +3704,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fa8377070c6bae868759445e5a77f66d84f0b72f3a054bfb00e6d038b8282da7"
 
 [[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
 name = "jiff-tzdb-platform"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "875a5a69ac2bab1a891711cf5eccbec1ce0341ea805560dcd90b7a2e925132e8"
 dependencies = [
- "jiff-tzdb",
+ "jiff-tzdb 0.1.9",
+]
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb 1.0.0",
 ]
 
 [[package]]
@@ -3875,6 +3943,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "libyaml-rs"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
+
+[[package]]
 name = "libz-sys"
 version = "1.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3949,6 +4023,12 @@ name = "mac"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4"
+
+[[package]]
+name = "mach2"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173eb56ebc9c6be115dcacdefc557bd5f7d3692ea44e98dcfc0bd257c6292ab9"
 
 [[package]]
 name = "markup5ever"
@@ -4219,8 +4299,8 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "newt-core"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "age",
  "agent-bridle",
@@ -4248,16 +4328,20 @@ dependencies = [
  "hickory-resolver",
  "htmd",
  "httparse",
+ "httpdate",
  "ignore",
  "libc",
  "newt-harness",
  "newt-interaction",
  "newt-mcp-config",
+ "newt-ocap",
  "newt-policy",
  "newt-router",
  "newt-skills",
+ "newt-tty",
  "newt-tuner",
  "newtui",
+ "num-cmp",
  "parking_lot",
  "pulldown-cmark",
  "regex",
@@ -4267,7 +4351,6 @@ dependencies = [
  "same-file",
  "serde",
  "serde_json",
- "serde_yaml",
  "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
@@ -4275,15 +4358,15 @@ dependencies = [
  "toml 1.2.0+spec-1.1.0",
  "toml_edit 0.25.18+spec-1.1.0",
  "tracing",
- "unicode-width 0.2.0",
  "uuid",
  "windows-sys 0.61.2",
+ "yaml_serde",
 ]
 
 [[package]]
 name = "newt-git"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "agent-toolchain",
  "chrono",
@@ -4297,8 +4380,8 @@ dependencies = [
 
 [[package]]
 name = "newt-harness"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "agent-frame",
  "content-addressable",
@@ -4312,8 +4395,8 @@ dependencies = [
 
 [[package]]
 name = "newt-identity"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "agent-mesh-protocol",
  "base64 0.22.1",
@@ -4326,8 +4409,8 @@ dependencies = [
 
 [[package]]
 name = "newt-inference"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4346,8 +4429,8 @@ dependencies = [
 
 [[package]]
 name = "newt-interaction"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "content-addressable",
  "serde",
@@ -4356,8 +4439,8 @@ dependencies = [
 
 [[package]]
 name = "newt-mcp-client"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "agent-bridle",
  "agent-bridle-fdguard",
@@ -4375,8 +4458,8 @@ dependencies = [
 
 [[package]]
 name = "newt-mcp-config"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "serde",
  "serde_json",
@@ -4388,9 +4471,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "newt-ocap"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
+dependencies = [
+ "base64 0.22.1",
+]
+
+[[package]]
 name = "newt-policy"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "agent-mesh-protocol",
  "agent-toolchain",
@@ -4406,32 +4497,41 @@ dependencies = [
 
 [[package]]
 name = "newt-router"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "newt-skills"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "serde",
- "serde_yaml",
  "thiserror 2.0.21",
+ "yaml_serde",
+]
+
+[[package]]
+name = "newt-tty"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
+dependencies = [
+ "unicode-width 0.2.0",
 ]
 
 [[package]]
 name = "newt-tui"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "anyhow",
  "async-trait",
  "base64 0.22.1",
  "chrono",
  "crossterm",
+ "futures-util",
  "getrandom 0.2.17",
  "libc",
  "newt-core",
@@ -4440,6 +4540,7 @@ dependencies = [
  "newt-inference",
  "newt-interaction",
  "newt-mcp-client",
+ "newt-mcp-config",
  "newt-policy",
  "newt-router",
  "newt-skills",
@@ -4457,8 +4558,8 @@ dependencies = [
 
 [[package]]
 name = "newt-tuner"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "anyhow",
  "clap",
@@ -4471,8 +4572,9 @@ dependencies = [
 
 [[package]]
 name = "newtui"
-version = "0.1.1"
-source = "git+https://github.com/Gilamonster-Foundation/newtui?rev=c3c837a37eb8dce8a925cdb7e9c3e33e91090718#c3c837a37eb8dce8a925cdb7e9c3e33e91090718"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ec45f97337acdfd4b97a87dba5ffcdbd64c94ccbf7a325fb59bccdf5d8a17da3"
 
 [[package]]
 name = "nix"
@@ -4509,6 +4611,18 @@ dependencies = [
  "cfg_aliases 0.2.2",
  "libc",
  "memoffset",
+]
+
+[[package]]
+name = "nix"
+version = "0.32.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
+dependencies = [
+ "bitflags 2.13.2",
+ "cfg-if",
+ "cfg_aliases 0.2.2",
+ "libc",
 ]
 
 [[package]]
@@ -4560,6 +4674,12 @@ dependencies = [
  "num-integer",
  "num-traits",
 ]
+
+[[package]]
+name = "num-cmp"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63335b2e2c34fae2fb0aa2cecfd9f0832a1e24b3b32ecec612c3426d46dc8aaa"
 
 [[package]]
 name = "num-conv"
@@ -4993,8 +5113,8 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plugins-protocol"
-version = "0.9.0"
-source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=145a4bda#145a4bdae6eb52175968d5c0abd819585c6e5a2b"
+version = "0.9.1"
+source = "git+https://github.com/Gilamonster-Foundation/newt-agent?rev=63780ca7#63780ca7bbc0a05b1ea07618ea58060957bbc25b"
 dependencies = [
  "async-trait",
  "serde",
@@ -5183,7 +5303,7 @@ checksum = "0e3f4237d0e4741eb50bc5584db701f1299c85fa31ff0274dd6445e79dc42d12"
 dependencies = [
  "indexmap",
  "nix 0.31.3",
- "windows 0.62.2",
+ "windows",
 ]
 
 [[package]]
@@ -5193,8 +5313,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "25485360a54d6861439d60facef26de713b1e126bf015ec8f98239467a2b82f7"
 dependencies = [
  "bitflags 2.13.2",
- "chrono",
- "flate2",
  "procfs-core",
  "rustix 1.1.6",
 ]
@@ -5206,7 +5324,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6401bf7b6af22f78b563665d15a22e9aef27775b79b149a66ca022468a4e405"
 dependencies = [
  "bitflags 2.13.2",
- "chrono",
  "hex",
 ]
 
@@ -5715,6 +5832,15 @@ name = "rlimit"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f35ee2729c56bb610f6dba436bf78135f728b7373bdffae2ec815b2d3eb98cc3"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "rlimit"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89be6f31978e7fb890f29af88b6040c1524cb9b254d20724190c2bb4d438d550"
 dependencies = [
  "libc",
 ]
@@ -7331,48 +7457,48 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "uu_cat"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75143ac91809c365ca76bb141ea2a7a35ffdf821046f52e14bd83b710bb5ce34"
+checksum = "a246d3ca9c061bb39416860f6d784f06b8ed41bdb56c6394b7e18ac62fc85cae"
 dependencies = [
  "clap",
  "fluent 0.17.0",
  "memchr",
  "rustix 1.1.6",
  "thiserror 2.0.21",
- "uucore",
+ "uucore 0.13.0",
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "uu_echo"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46f9afb484c165b55a3fee0d17e18921865dc2914feccd5eaed9298810e3e446"
+checksum = "af4a2d81b66472e0c1dba0578faacda96618e4e88ca12944bb524ea28e579289"
 dependencies = [
  "clap",
  "fluent 0.17.0",
- "uucore",
+ "uucore 0.13.0",
 ]
 
 [[package]]
 name = "uu_head"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5d8bd166467c73ad000c303a0d8c3c3fa03160000bb4493cfd40b8f7816fb95"
+checksum = "2cb3af93c4c870347e9df613491fe0589d49c82264e328d72f2cc73881046ea1"
 dependencies = [
  "clap",
  "fluent 0.17.0",
  "memchr",
  "thiserror 2.0.21",
- "uucore",
+ "uucore 0.13.0",
 ]
 
 [[package]]
 name = "uu_ls"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd8f956231b30edd22f1c0ef803d6928da0d7cb5f07add01a4d15e5b2d4a2540"
+checksum = "a9b575f96c61d07c470056bb8aa415b65a31edba8fa5ca51f325ea5fab090cec"
 dependencies = [
  "ansi-width",
  "clap",
@@ -7383,15 +7509,15 @@ dependencies = [
  "rustc-hash 2.1.3",
  "terminal_size",
  "thiserror 2.0.21",
- "uucore",
+ "uucore 0.13.0",
  "uutils_term_grid",
 ]
 
 [[package]]
 name = "uu_sort"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "45084032c01910cb5d0515acbcea8ee6377d07e46e6fc84afde79fbd9dc6c6f8"
+checksum = "409ec5edf13e9530c66518776c0c68ee1f3b96235d013f2891c9835d7d1df6da"
 dependencies = [
  "bigdecimal",
  "clap",
@@ -7403,18 +7529,19 @@ dependencies = [
  "memchr",
  "rand 0.10.3",
  "rayon",
+ "rlimit 0.11.0",
  "rustix 1.1.6",
  "self_cell 1.3.0",
  "tempfile",
  "thiserror 2.0.21",
- "uucore",
+ "uucore 0.13.0",
 ]
 
 [[package]]
 name = "uu_wc"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e45457ac8613955d62a62e2cea12aab7023a4d015c24a30b4719ee9138d8598d"
+checksum = "6a1aaa33341b45ea79a32a134b2945b2de6b21db43ccdcda08d26dcb18050cc9"
 dependencies = [
  "bytecount",
  "clap",
@@ -7423,7 +7550,7 @@ dependencies = [
  "rustix 1.1.6",
  "thiserror 2.0.21",
  "unicode-width 0.2.0",
- "uucore",
+ "uucore 0.13.0",
 ]
 
 [[package]]
@@ -7433,7 +7560,33 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f24a5910ebbf2c0baf486a9125705f8e026a8f7741a3ea8cf5eca3c9257c9bdf"
 dependencies = [
  "bigdecimal",
+ "clap",
+ "fluent 0.17.0",
+ "fluent-syntax 0.12.0",
+ "icu_locale",
+ "itertools 0.15.0",
+ "nix 0.31.3",
+ "num-traits",
+ "os_display",
+ "rustc-hash 2.1.3",
+ "thiserror 2.0.21",
+ "unic-langid",
+ "unicode-width 0.2.0",
+ "unit-prefix",
+ "uucore_procs 0.12.0",
+ "wild",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "uucore"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90cf14b33aa0368fd2842ef436d8890219dea9be20b2594836f0bba903533cca"
+dependencies = [
+ "bigdecimal",
  "bstr",
+ "cfg_aliases 0.2.2",
  "clap",
  "dunce",
  "fluent 0.17.0",
@@ -7446,7 +7599,7 @@ dependencies = [
  "icu_locale",
  "icu_provider",
  "itertools 0.15.0",
- "jiff",
+ "jiff 0.2.39",
  "jiff-icu",
  "libc",
  "nix 0.31.3",
@@ -7459,7 +7612,7 @@ dependencies = [
  "unic-langid",
  "unicode-width 0.2.0",
  "unit-prefix",
- "uucore_procs",
+ "uucore_procs 0.13.0",
  "wild",
  "windows-sys 0.61.2",
  "xattr",
@@ -7470,6 +7623,16 @@ name = "uucore_procs"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50aa1f3bba55168888ae6f1f2714ce58897d8020d742d21f474f01e86468fedd"
+dependencies = [
+ "proc-macro2",
+ "quote",
+]
+
+[[package]]
+name = "uucore_procs"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab3d681c07e9a1613fc69fa57756c485c379c535e1947a4382e865a3b5aa9edb"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7795,22 +7958,12 @@ checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
 name = "windows"
-version = "0.51.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca229916c5ee38c2f2bc1e9d8f04df975b4bd93f9955dc69fabb5d91270045c9"
-dependencies = [
- "windows-core 0.51.1",
- "windows-targets 0.48.5",
-]
-
-[[package]]
-name = "windows"
 version = "0.62.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "527fadee13e0c05939a6a05d5bd6eec6cd2e3dbd648b9f8e447c6518133d8580"
 dependencies = [
  "windows-collections",
- "windows-core 0.62.2",
+ "windows-core",
  "windows-future",
  "windows-numerics",
 ]
@@ -7821,16 +7974,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23b2d95af1a8a14a3c7367e1ed4fc9c20e0a26e79551b1454d72583c97cc6610"
 dependencies = [
- "windows-core 0.62.2",
-]
-
-[[package]]
-name = "windows-core"
-version = "0.51.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1f8cf84f35d2db49a46868f947758c7a1138116f7fac3bc844f43ade1292e64"
-dependencies = [
- "windows-targets 0.48.5",
+ "windows-core",
 ]
 
 [[package]]
@@ -7852,7 +7996,7 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1d6f90251fe18a279739e78025bd6ddc52a7e22f921070ccdc67dde84c605cb"
 dependencies = [
- "windows-core 0.62.2",
+ "windows-core",
  "windows-link 0.2.1",
  "windows-threading",
 ]
@@ -7897,7 +8041,7 @@ version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e2e40844ac143cdb44aead537bbf727de9b044e107a0f1220392177d15b0f26"
 dependencies = [
- "windows-core 0.62.2",
+ "windows-core",
  "windows-link 0.2.1",
 ]
 
@@ -8115,6 +8259,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "winnow-args"
+version = "0.6.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd901df62b62acb2c97c90a45f7d1e8871b8d61d88befe170ba135c7b00ba71a"
+dependencies = [
+ "terminal_size",
+ "winnow 1.0.4",
+ "winnow-args-derive",
+]
+
+[[package]]
+name = "winnow-args-derive"
+version = "0.6.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0039c046d226ada2407b073db584bad25b38ea968325abeb568e14d6364b711f"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "winreg"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8224,6 +8390,19 @@ checksum = "d3dc9559429edf0cd3f327cc0afd9d6b36fa8cec6d93107b7fbe64f806b5f2d9"
 dependencies = [
  "log",
  "markup5ever 0.38.0",
+]
+
+[[package]]
+name = "yaml_serde"
+version = "0.10.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33b729a08a9a6be689bbad3e2bf8015926db54b6622cc89c3a5f7dc174b9e918"
+dependencies = [
+ "indexmap",
+ "itoa",
+ "libyaml-rs",
+ "ryu",
+ "serde",
 ]
 
 [[package]]

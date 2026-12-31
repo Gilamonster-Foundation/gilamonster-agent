@@ -5,7 +5,7 @@ name = "gilamonster-agent"
 # (#96–#98) on the v0.8.6 airframe.
 version = "0.5.0"
 edition = "2021"
-# Follows newt-agent's floor: its 0.9.0 workspace declares rust-version 1.98.
+# Follows newt-agent's floor: its 0.9.1 workspace declares rust-version 1.98.
 rust-version = "1.98"
 default-run = "gila"
 license = "Apache-2.0"
@@ -49,15 +49,15 @@ required-features = ["jupyter-test-fixture"]
 # A binary never needs crates.io, so the git-dep is the correct *permanent*
 # shape, not a stopgap. For LOCAL dev a git-ignored `.cargo/config.toml`
 # overlays these onto the local newt checkout (see .cargo/config.toml.template);
-# CI uses the pinned `rev` below. The rev is newt-agent 145a4bda — main on
-# 2026-12-16 (0.9.0 line). gila has no direct agent-bridle dependency: it is
+# CI uses the pinned `rev` below. The rev is newt-agent 63780ca7 — main on
+# 2026-12-31 (0.9.1, not yet tagged). gila has no direct agent-bridle dependency: it is
 # ambient everywhere and newt-core carries its own bridle version.
 #
 # newt-tui pulls the lean chat + agentic-coding TUI (and, transitively,
 # newt-core / newt-inference / newt-tools / newt-skills / newt-mcp-client).
 # gilamonster reuses it directly and will extend it; "inherits and extends" is a
 # git dependency on a sibling repo, not a fork.
-newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "145a4bda" }
+newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
 # The cowork foundation (newt PR #310 / issue #308): the redaction-gated
 # `ShellObservation` seam, the non-blocking `TurnDriver` (submit_observation /
 # submit / poll / cancel), and `transcript_lines`. `gila follow` consumes these
@@ -65,14 +65,14 @@ newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev =
 # built once in newt-core, gila only feeds it. The attenuation-only `Caveats`
 # lattice (re-exported from newt-core) is what clamps follow to a read-only
 # posture. Same pinned rev as the rest of the airframe.
-newt-core = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "145a4bda" }
+newt-core = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
 # The object-capability identity layer — signed, attenuation-only AgentKey
 # caveats. Shared with newt so the whole matrix runs under one capability model.
-newt-identity = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "145a4bda" }
+newt-identity = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
 
 # The caveat extension traits and the mode/preset config types, split out of
 # newt-core upstream. Same pinned rev.
-newt-policy = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "145a4bda" }
+newt-policy = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
 
 # --- Local ---------------------------------------------------------------------
 anyhow = "1"
@@ -81,7 +81,7 @@ tokio = { version = "1", features = ["full"] }
 # newt's MCP client — `gila capabilities check` connects to a capability's MCP
 # server over the SAME stdio JSON-RPC transport the inherited TUI uses, so the
 # check exercises the real path, not a re-implementation. Same pinned rev.
-newt-mcp-client = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "145a4bda" }
+newt-mcp-client = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
 # `gila capabilities check` builds tool-call arguments and reads MCP results.
 serde_json = "1"
 sha2 = "0.10"
