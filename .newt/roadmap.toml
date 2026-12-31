@@ -365,3 +365,183 @@ fs_read = "none"
 fs_write = "none"
 exec = "none"
 net = "none"
+
+[[tree.subtask]]
+id = "node-24"
+instruction = "v0.6.0 M0 move gila to newt 0.9.x and Rust 1.98"
+deps = []
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 104
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-25"
+instruction = "v0.6.0 M1 build gila without agent-bridle confinement"
+deps = ["node-24"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 105
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-26"
+instruction = "v0.6.0 M2 confined newt helper agents, one process and worktree each"
+deps = ["node-24"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 106
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-27"
+instruction = "v0.6.0 M3 Brush as bash on Windows, macOS and Linux, plus helper packaging"
+deps = ["node-24"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 107
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-28"
+instruction = "v0.6.0 M4a share and join sessions over Agent Mesh"
+deps = ["node-24"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 108
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-29"
+instruction = "v0.6.0 M4b gila as a dock for several agents"
+deps = ["node-28"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 109
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-30"
+instruction = "v0.6.0 M5a Monty screen and display format"
+deps = ["node-24"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 110
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-31"
+instruction = "v0.6.0 M5b displays the model writes in Python, run by Monty"
+deps = ["node-30", "node-27"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 111
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-32"
+instruction = "v0.6.0 M5c cached displays that fit the situation"
+deps = ["node-31"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 112
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"
+
+[[tree.subtask]]
+id = "node-33"
+instruction = "v0.6.0 M6 speech, push-to-talk and spoken replies"
+deps = ["node-24"]
+parallel_ok = false
+context = []
+status = "pending"
+kind = "phase"
+
+[tree.subtask.artifact_ref]
+issue = 113
+
+[tree.subtask.caveat_policy]
+fs_read = "none"
+fs_write = "none"
+exec = "none"
+net = "none"

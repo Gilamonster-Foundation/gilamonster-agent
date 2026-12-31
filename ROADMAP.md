@@ -12,8 +12,9 @@ spine is the merged cockpit design
 ([docs/design/cockpit-tmux-multiplexer.md](docs/design/cockpit-tmux-multiplexer.md),
 PR #37) — its phases 0–10 map to v0.3.1–v0.3.10 — and the line is capped by the
 **pane-drive** capstone (v0.3.11–v0.3.12): the point where agents themselves
-become first-class operators of the panes. After the capstone, `v0.4.0` opens
-the next epic.
+become first-class operators of the panes. The version numbers have since moved
+on (see the renumbering note), and the next epic is
+[v0.6.0](#next-release-v060).
 
 > **Numbering note.** Milestone _N_ is `v0.3.N` (patch = milestone number).
 > Milestones 1 & 2 shipped before this scheme and remain tagged **`v0.1.0`**
@@ -30,6 +31,44 @@ the next epic.
 > as history; the **unshipped cockpit milestones (v0.3.4–v0.3.12 above)
 > continue unchanged inside `0.4.x`** — read "v0.3.N" below as "the Nth
 > milestone", now landing as 0.4.x patch/minor bumps.
+
+## Next release: v0.6.0
+
+Tracked in [epic #103](https://github.com/Gilamonster-Foundation/gilamonster-agent/issues/103)
+and the [v0.6.0 milestone](https://github.com/Gilamonster-Foundation/gilamonster-agent/milestone/1).
+
+gila becomes one place to work with agents and watch what they are doing. It
+runs with the operator's own authority, hands work to confined newt helpers,
+connects to other agents over Agent Mesh, draws its own monitoring displays and
+can be spoken to.
+
+| Milestone | Result | Issue | Depends on |
+|---|---|---|---|
+| **M0** | gila runs on newt 0.9.x and builds with Rust 1.98 | #104 | #101, #102 |
+| **M1** | gila builds without agent-bridle confinement | #105 | M0, a newt change |
+| **M2** | gila starts newt helper agents, each confined by its own agent-bridle | #106 | M0 |
+| **M3** | The model gets `bash` on Windows, macOS and Linux, provided by Brush | #107 | M0 |
+| **M4a** | gila shares its session and joins others, including from Android | #108 | M0, [newt-agent#3928](https://github.com/Gilamonster-Foundation/newt-agent/pull/3928) |
+| **M4b** | One gila docks sessions from several agents | #109 | M4a |
+| **M5a** | A btop-style Monty screen, defined by a display file | #110 | M0 |
+| **M5b** | The model writes displays in Python, run by [Pydantic's Monty](https://github.com/pydantic/monty) | #111 | M5a, M3 packaging |
+| **M5c** | Working displays are cached, and the agent fits them to the situation | #112 | M5b |
+| **M6** | Push-to-talk and spoken replies, processed locally | #113 | M0, [agent-voice#10](https://github.com/Gilamonster-Foundation/agent-voice/pull/10) for push-to-talk |
+
+After M0, work on M1, M2, M3 and M5a can run in parallel. These milestones are
+parts of one release, so they share the v0.6.0 tag.
+
+Decisions for this release:
+
+- **agent-bridle belongs to the helpers.** It applies only inside the newt
+  processes gila starts, never to gila itself.
+- **Approved remote prompts drive gila directly**, with the operator's
+  authority. The operator approves each peer and can revoke it.
+- **Displays are scripts that can only read data and describe a screen.** gila
+  draws them and caches the ones that work.
+
+The unshipped cockpit milestones below stay on the roadmap and are not part of
+v0.6.0, except that M4b delivers the remote-peer view planned in #35.
 
 ## Ambient product contract (2026-08-13, OCAP removed 2026-11-04)
 
