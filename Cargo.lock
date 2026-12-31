@@ -2442,6 +2442,7 @@ dependencies = [
  "newt-core",
  "newt-identity",
  "newt-mcp-client",
+ "newt-mcp-config",
  "newt-policy",
  "newt-tui",
  "portable-pty",

@@ -60,8 +60,8 @@
 //! (real-tty TUI launch + the filesystem write) is the only by-design-uncovered
 //! surface, mirroring the carve-out `gila follow` / `gila cowork` use.
 
-use newt_core::mcp::{McpServerEntry, McpTrust, TransportKind};
 use newt_core::Config;
+use newt_mcp_config::{McpServerEntry, McpTrust, TransportKind};
 use newt_policy::posture::ModeConfig;
 use newt_policy::NamedPermissionPreset;
 

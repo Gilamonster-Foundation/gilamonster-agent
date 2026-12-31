@@ -50,8 +50,9 @@ required-features = ["jupyter-test-fixture"]
 # shape, not a stopgap. For LOCAL dev a git-ignored `.cargo/config.toml`
 # overlays these onto the local newt checkout (see .cargo/config.toml.template);
 # CI uses the pinned `rev` below. The rev is newt-agent 63780ca7 — main on
-# 2026-12-31 (0.9.1, not yet tagged). gila has no direct agent-bridle dependency: it is
-# ambient everywhere and newt-core carries its own bridle version.
+# 2026-12-31 (0.9.1, not yet tagged). gila has no direct agent-bridle
+# dependency: it is ambient everywhere and newt-core carries its own bridle
+# version.
 #
 # newt-tui pulls the lean chat + agentic-coding TUI (and, transitively,
 # newt-core / newt-inference / newt-tools / newt-skills / newt-mcp-client).
@@ -73,6 +74,9 @@ newt-identity = { git = "https://github.com/Gilamonster-Foundation/newt-agent", 
 # The caveat extension traits and the mode/preset config types, split out of
 # newt-core upstream. Same pinned rev.
 newt-policy = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
+# The MCP server entry types gila writes into session configs, also split out of
+# newt-core upstream. Same pinned rev.
+newt-mcp-config = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
 
 # --- Local ---------------------------------------------------------------------
 anyhow = "1"

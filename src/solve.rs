@@ -201,7 +201,6 @@ pub async fn run(prepared: PreparedSolve, args: SolveArgs) -> Result<bool> {
     newt_tui::apply_openai_api_env(api);
 
     let runtime = runtime_posture(&config, &model);
-    ensure!(!runtime.crew, "gila solve does not support crew mode");
     let tenacity = runtime.tenacity.label();
     let cognition = projected_cognition(runtime.cognition, kind, api, chat_capability);
     let cognition_label = cognition.map_or("default", Cognition::label);
