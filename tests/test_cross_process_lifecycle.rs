@@ -307,10 +307,21 @@ impl Drop for RegistryRestoringCleanup<'_> {
     }
 }
 
+/// A free port below the ephemeral ranges of Linux, macOS and Windows. The OS
+/// can hand a released ephemeral port to any other process before the fixture
+/// binds it. The process id spreads concurrent test binaries apart.
 fn free_port() -> u16 {
-    TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .and_then(|listener| listener.local_addr())
-        .map(|address| address.port())
+    use std::sync::atomic::{AtomicU32, Ordering};
+    const FIRST: u32 = 20_000;
+    const COUNT: u32 = 12_000;
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let base = std::process::id().wrapping_mul(97);
+    (0..COUNT)
+        .map(|_| {
+            let offset = base.wrapping_add(NEXT.fetch_add(1, Ordering::Relaxed)) % COUNT;
+            u16::try_from(FIRST + offset).expect("port fits in u16")
+        })
+        .find(|port| TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).is_ok())
         .expect("free loopback port")
 }
 
