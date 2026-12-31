@@ -7271,7 +7271,14 @@ mod tests {
         let address = listener.local_addr().expect("listener address");
         assert!(matches!(listener_state(address), ListenerState::Accepting));
         drop(listener);
-        let state = listener_state(address);
+        // A child forked by a parallel test can hold the socket open until its
+        // exec, so allow a bounded wait for the port to close.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut state = listener_state(address);
+        while !matches!(state, ListenerState::Refused) && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+            state = listener_state(address);
+        }
         assert!(
             matches!(state, ListenerState::Refused),
             "closed listener: {state:?}"
