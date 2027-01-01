@@ -31,6 +31,12 @@ hosts.
 A helper uses your newt configuration and default model. It can't start helpers
 of its own. Up to four run at once.
 
+## Watch them
+
+Run `gila matrix` in another terminal. It lists the helpers of every open
+session, with their state and how long they have run. Enter shows what one
+prints, and `x` stops it.
+
 ## What happens to its work
 
 A helper starts from your last commit, so it doesn't see uncommitted changes.

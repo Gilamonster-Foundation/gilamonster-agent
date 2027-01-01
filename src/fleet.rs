@@ -64,9 +64,13 @@
 //!
 //! Phase 2 adds the [`Focus`]-driven navigation: the agent panel is a stateful
 //! [`List`] (cursor + viewport scroll), and Enter drills into a [`Detail`](Focus::Detail)
-//! view of the selected agent's (mock) transcript. Live data sources replace the
-//! mock roster ([`FleetModel::mock`]) in Phase 3+.
+//! view of the selected agent's (mock) transcript.
+//!
+//! [`FleetModel::helpers`] shows the helper agents of every open gila session
+//! (#122): one rail entry per session, one row per helper. [`FleetModel::mock`]
+//! is the demo roster.
 
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -79,6 +83,7 @@ use ratatui::Frame;
 use newt_core::MemMessage;
 
 use crate::cowork::transcript_to_lines;
+use crate::helpers::{self, Session, State};
 
 /// The dim placeholder for a metric the producer cannot report — the visible
 /// face of the honest-metrics principle. Never substitute a fabricated `0`.
@@ -109,10 +114,12 @@ pub enum Focus {
 
 /// The outcome of feeding one key to [`FleetModel::apply_key`]: keep looping, or
 /// quit the dashboard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
     /// Continue the render/event loop.
     Continue,
+    /// The operator asked to stop the helper in this folder, and confirmed it.
+    Stop(PathBuf),
     /// The operator asked to quit (`q` / `Ctrl-C`).
     Quit,
 }
@@ -155,6 +162,8 @@ pub enum AgentState {
     Blocked,
     /// Failed, with the reason.
     Failed(String),
+    /// Stopped before it was done.
+    Stopped,
 }
 
 impl AgentState {
@@ -168,6 +177,7 @@ impl AgentState {
             Self::Done => "✔",
             Self::Blocked => "⏳",
             Self::Failed(_) => "✖",
+            Self::Stopped => "■",
         }
     }
 
@@ -181,6 +191,7 @@ impl AgentState {
             Self::Done => Color::Cyan,
             Self::Blocked => Color::Yellow,
             Self::Failed(_) => Color::Red,
+            Self::Stopped => Color::DarkGray,
         }
     }
 
@@ -199,6 +210,7 @@ impl AgentState {
             Self::Done => "done".to_string(),
             Self::Blocked => "blocked".to_string(),
             Self::Failed(why) => format!("failed: {why}"),
+            Self::Stopped => "stopped".to_string(),
         }
     }
 }
@@ -275,7 +287,7 @@ pub struct AgentRow {
     /// Tool calls made, if known. `None` → `—` (e.g. the local `TurnDriver`
     /// path, which exposes no tool count — Phase 4b instruments it).
     pub tool_count: Option<usize>,
-    /// Wall-clock elapsed, if the agent has finished. `None` while running.
+    /// How long the agent ran, or has been running if its start is known.
     pub elapsed: Option<Duration>,
     /// Time since the agent's last observable activity, if a per-activity
     /// timestamp exists. `None` → `—` (most paths have no sub-turn signal yet).
@@ -286,6 +298,8 @@ pub struct AgentRow {
     /// a canned mock; live transcripts arrive in Phase 3+. Empty → an honest
     /// "no transcript yet" state in the detail view.
     pub transcript: Vec<MemMessage>,
+    /// The folder of a helper agent. `None` for any other agent.
+    pub helper: Option<PathBuf>,
 }
 
 impl AgentRow {
@@ -310,6 +324,29 @@ impl AgentRow {
             idle,
             locality: Locality::Local,
             transcript: Vec::new(),
+            helper: None,
+        }
+    }
+
+    /// The row of a helper agent. Its token and tool counts aren't known.
+    fn helper(report: &helpers::Report, now: u64) -> Self {
+        let status = &report.status;
+        let ended = status.ended.unwrap_or(now);
+        let state = match status.state {
+            State::Running => AgentState::Running,
+            State::Finished => AgentState::Done,
+            State::Stopped => AgentState::Stopped,
+            State::Failed => AgentState::Failed(match status.exit_code {
+                Some(code) => format!("exit {code}"),
+                None => "it didn't start".to_string(),
+            }),
+        };
+        // A helper that vanished left no end time, so how long it ran is unknown.
+        let known = status.ended.is_some() || state == AgentState::Running;
+        Self {
+            elapsed: known.then(|| Duration::from_secs(ended.saturating_sub(status.started))),
+            helper: report.worktree.parent().map(Path::to_path_buf),
+            ..Self::local(&report.title, &report.id, state, None, None, None, None)
         }
     }
 
@@ -395,8 +432,15 @@ pub struct FleetModel {
     /// underlying agents keep running. Phase 1/2 has no live source, so this is
     /// just the indicator + state.
     frozen: bool,
-    /// Vertical scroll offset of the drill-in Detail transcript.
+    /// Vertical scroll offset of the drill-in Detail transcript. For a helper it
+    /// counts up from the end, so the newest output stays in view.
     detail_scroll: u16,
+    /// Whether the rows are the helpers of open sessions.
+    live: bool,
+    /// The helper the operator is being asked about stopping: folder and title.
+    stopping: Option<(PathBuf, String)>,
+    /// Something that went wrong, shown in the footer until the next key.
+    notice: Option<String>,
 }
 
 impl FleetModel {
@@ -412,9 +456,118 @@ impl FleetModel {
             focus: Focus::Rail,
             frozen: false,
             detail_scroll: 0,
+            live: false,
+            stopping: None,
+            notice: None,
         };
         m.clamp_agent_to_phase();
         m
+    }
+
+    /// The helpers of the open sessions, as of `now` (seconds since 1970).
+    #[must_use]
+    pub fn helpers(sessions: &[Session], now: u64) -> Self {
+        let first = sessions
+            .iter()
+            .flat_map(|session| &session.helpers)
+            .map(|helper| helper.status.started)
+            .min();
+        let plan = PlanHeader {
+            slug: "Helpers".into(),
+            description: match sessions.len() {
+                0 => "ask the model in `gila code` to start one".into(),
+                1 => "1 session".into(),
+                n => format!("{n} sessions"),
+            },
+            elapsed: Duration::from_secs(now.saturating_sub(first.unwrap_or(now))),
+        };
+        let phases = sessions
+            .iter()
+            .enumerate()
+            .map(|(i, session)| Phase {
+                index: i + 1,
+                name: session
+                    .repository
+                    .file_name()
+                    .unwrap_or(session.repository.as_os_str())
+                    .to_string_lossy()
+                    .into_owned(),
+                agents: session
+                    .helpers
+                    .iter()
+                    .map(|helper| AgentRow::helper(helper, now))
+                    .collect(),
+            })
+            .collect();
+        Self {
+            live: true,
+            focus: Focus::Panel,
+            ..Self::new(plan, phases)
+        }
+    }
+
+    /// Take the rows of `newer`, keeping what the operator is looking at. When
+    /// the selected helper is gone, a detail view of it closes.
+    pub fn update(&mut self, newer: Self) {
+        let selected = self.selected_agent().and_then(|agent| agent.helper.clone());
+        self.plan = newer.plan;
+        self.phases = newer.phases;
+        let place = selected.and_then(|helper| {
+            self.phases.iter().enumerate().find_map(|(phase, p)| {
+                let agent = p
+                    .agents
+                    .iter()
+                    .position(|agent| agent.helper.as_ref() == Some(&helper))?;
+                Some((phase, agent))
+            })
+        });
+        if let Some((phase, agent)) = place {
+            self.sel_phase = phase;
+            self.sel_agent = Some(agent);
+            return;
+        }
+        if self.focus == Focus::Detail {
+            self.focus = Focus::Panel;
+        }
+        self.sel_phase = self.sel_phase.min(self.phases.len().saturating_sub(1));
+        self.clamp_agent_to_phase();
+    }
+
+    /// The folder of the helper whose output is on screen.
+    #[must_use]
+    pub fn open_helper(&self) -> Option<&Path> {
+        match self.focus {
+            Focus::Detail => self.selected_agent()?.helper.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Show `output` in the detail view.
+    pub fn set_output(&mut self, output: String) {
+        let Some(row) = self.sel_agent else { return };
+        if let Some(agent) = self
+            .phases
+            .get_mut(self.sel_phase)
+            .and_then(|phase| phase.agents.get_mut(row))
+        {
+            agent.transcript = match output.trim().is_empty() {
+                true => Vec::new(),
+                false => vec![MemMessage::assistant(output)],
+            };
+        }
+    }
+
+    /// Show `notice` in the footer until the next key.
+    pub fn set_notice(&mut self, notice: String) {
+        self.notice = Some(notice);
+    }
+
+    /// Ask whether to stop the selected helper, if it is running.
+    fn ask_to_stop(&mut self) {
+        self.stopping = self
+            .selected_agent()
+            .filter(|agent| self.focus != Focus::Rail && agent.state == AgentState::Running)
+            .and_then(|agent| Some((agent.helper.clone()?, agent.label.clone())));
     }
 
     /// The plan header.
@@ -525,6 +678,10 @@ impl FleetModel {
 
     /// Scroll the drill-in transcript by `delta` rows (clamped at the top).
     pub fn scroll_detail(&mut self, delta: i32) {
+        let from_end = self
+            .selected_agent()
+            .is_some_and(|agent| agent.helper.is_some());
+        let delta = if from_end { -delta } else { delta };
         self.detail_scroll = (self.detail_scroll as i32 + delta).max(0) as u16;
     }
 
@@ -538,6 +695,8 @@ impl FleetModel {
     /// state machine is unit-testable with synthetic [`KeyEvent`]s — the
     /// `lean_input.rs` discipline.
     ///
+    /// `x` asks to stop a running helper, and only `y` after it does so.
+    ///
     /// Global keys (any focus): `q` / `Ctrl-C` quit, `f` toggles freeze, `s` is
     /// reserved for save (Phase 6, currently inert). Otherwise keys route by
     /// focus: Rail ↑↓ moves the phase, →/Enter enters the Panel; Panel ↑↓ moves
@@ -545,9 +704,19 @@ impl FleetModel {
     /// scrolls the transcript, ←/Esc backs to the Panel.
     pub fn apply_key(&mut self, key: KeyEvent) -> Step {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        self.notice = None;
+        if key.code == KeyCode::Char('c') && ctrl {
+            return Step::Quit;
+        }
+        if let Some((helper, _)) = self.stopping.take() {
+            return match key.code {
+                KeyCode::Char('y') => Step::Stop(helper),
+                _ => Step::Continue,
+            };
+        }
         match key.code {
             KeyCode::Char('q') => return Step::Quit,
-            KeyCode::Char('c') if ctrl => return Step::Quit,
+            KeyCode::Char('x') => self.ask_to_stop(),
             KeyCode::Char('f') => self.toggle_freeze(),
             // `s` save lands in Phase 6 — reserved, inert for now.
             KeyCode::Char('s') => {}
@@ -705,6 +874,9 @@ impl FleetModel {
             focus: Focus::Panel,
             frozen: false,
             detail_scroll: 0,
+            live: false,
+            stopping: None,
+            notice: None,
         }
     }
 }
@@ -852,8 +1024,12 @@ pub fn rail_lines(model: &FleetModel) -> Vec<Line<'static>> {
 #[must_use]
 pub fn panel_lines(model: &FleetModel) -> Vec<Line<'static>> {
     let Some(phase) = model.selected_phase() else {
+        let text = match model.live {
+            true => "no helpers in any open session",
+            false => "no phase selected",
+        };
         return vec![Line::from(Span::styled(
-            "no phase selected",
+            text,
             Style::default().fg(Color::DarkGray),
         ))];
     };
@@ -927,8 +1103,12 @@ pub fn detail_lines(model: &FleetModel, width: usize) -> Vec<Line<'static>> {
         Line::from(""),
     ];
     if agent.transcript.is_empty() {
+        let text = match agent.helper {
+            Some(_) => "— it hasn't printed anything —",
+            None => "— no transcript yet (live drill-in lands in Phase 3) —",
+        };
         lines.push(Line::from(Span::styled(
-            "— no transcript yet (live drill-in lands in Phase 3) —",
+            text,
             Style::default()
                 .fg(Color::DarkGray)
                 .add_modifier(Modifier::ITALIC),
@@ -943,10 +1123,21 @@ pub fn detail_lines(model: &FleetModel, width: usize) -> Vec<Line<'static>> {
 /// view is frozen. Pure over the model.
 #[must_use]
 pub fn footer_line_for(model: &FleetModel) -> Line<'static> {
-    let hint = if model.focus() == Focus::Detail {
-        DETAIL_FOOTER_HINT
-    } else {
-        FOOTER_HINT
+    let warning = Style::default()
+        .fg(Color::Yellow)
+        .add_modifier(Modifier::BOLD);
+    if let Some((_, title)) = &model.stopping {
+        let question = format!("Stop \"{title}\"? y stop · any other key cancels");
+        return Line::from(Span::styled(question, warning));
+    }
+    if let Some(notice) = &model.notice {
+        return Line::from(Span::styled(notice.clone(), warning));
+    }
+    let hint = match (model.live, model.focus() == Focus::Detail) {
+        (true, true) => "↑↓ scroll · x stop · esc back · f freeze · q quit",
+        (true, false) => "↑↓ select · enter output · x stop · f freeze · esc back · q quit",
+        (false, true) => DETAIL_FOOTER_HINT,
+        (false, false) => FOOTER_HINT,
     };
     let mut spans = vec![Span::styled(hint, Style::default().fg(Color::DarkGray))];
     if model.frozen() {
@@ -999,7 +1190,7 @@ pub fn render_fleet_frame(model: &FleetModel, frame: &mut Frame) {
         Block::default()
             .borders(Borders::ALL)
             .border_style(pane_border(model.focus() == Focus::Rail))
-            .title(" Phases "),
+            .title(if model.live { " Sessions " } else { " Phases " }),
     );
     frame.render_widget(rail, layout.rail);
 
@@ -1007,17 +1198,25 @@ pub fn render_fleet_frame(model: &FleetModel, frame: &mut Frame) {
     if model.focus() == Focus::Detail {
         let inner_w = layout.panel.width.saturating_sub(2).max(1) as usize;
         let title = match model.selected_agent() {
+            // The line that shows the state is out of view at the end of an output.
+            Some(a) if model.live => format!(" {} · {} ", a.label, a.state.label()),
             Some(a) => format!(" {} ", a.label),
             None => " detail ".to_string(),
         };
-        let detail = Paragraph::new(Text::from(detail_lines(model, inner_w)))
-            .scroll((model.detail_scroll(), 0))
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .border_style(pane_border(true))
-                    .title(title),
-            );
+        let lines = detail_lines(model, inner_w);
+        let scroll = match model.open_helper() {
+            Some(_) => u16::try_from(lines.len())
+                .unwrap_or(u16::MAX)
+                .saturating_sub(layout.panel.height.saturating_sub(2))
+                .saturating_sub(model.detail_scroll()),
+            None => model.detail_scroll(),
+        };
+        let detail = Paragraph::new(Text::from(lines)).scroll((scroll, 0)).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(pane_border(true))
+                .title(title),
+        );
         frame.render_widget(detail, layout.panel);
     } else {
         let panel_title = match model.selected_phase() {
@@ -1141,6 +1340,7 @@ mod tests {
             idle: None,
             locality: Locality::Mesh,
             transcript: Vec::new(),
+            helper: None,
         };
         let text = row.metrics_text();
         // Two dim dashes (tokens, tools) and the mesh badge — never a fake 0.
@@ -1597,6 +1797,143 @@ mod tests {
             rail_corner.style().fg,
             Some(Color::DarkGray),
             "unfocused rail border"
+        );
+    }
+
+    // --- live helpers (#122) ------------------------------------------------
+
+    fn helper(id: &str, state: State, ended: Option<u64>) -> helpers::Report {
+        helpers::Report {
+            id: id.into(),
+            title: format!("task {id}"),
+            status: helpers::Status {
+                state,
+                started: 100,
+                ended,
+                exit_code: (state == State::Failed).then_some(3),
+            },
+            worktree: PathBuf::from(format!("/helpers/session-a/{id}/tree")),
+        }
+    }
+
+    fn live(helpers: Vec<helpers::Report>) -> FleetModel {
+        let sessions = match helpers.is_empty() {
+            true => Vec::new(),
+            false => vec![Session {
+                repository: "/work/notes".into(),
+                helpers,
+            }],
+        };
+        FleetModel::helpers(&sessions, 165)
+    }
+
+    fn screen(model: &FleetModel, height: u16) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(90, height)).unwrap();
+        terminal.draw(|f| render_fleet_frame(model, f)).unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        let rows = buffer.content().chunks(90);
+        rows.map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>() + "\n")
+            .collect()
+    }
+
+    #[test]
+    fn helpers_show_their_state_and_how_long_they_ran() {
+        let shown = screen(
+            &live(vec![
+                helper("h1", State::Finished, Some(130)),
+                helper("h2", State::Failed, Some(101)),
+                helper("h3", State::Stopped, None),
+                helper("h4", State::Running, None),
+            ]),
+            14,
+        );
+        let row = |id: &str| {
+            let title = format!("task {id}");
+            shown.lines().find(|line| line.contains(&title)).unwrap()
+        };
+        assert!(
+            row("h1").contains("✔") && row("h1").contains("30s"),
+            "{shown}"
+        );
+        assert!(row("h2").contains("✖"), "{shown}");
+        assert!(row("h3").contains("■"), "{shown}");
+        assert!(!row("h3").contains("1m"), "unknown, so not shown: {shown}");
+        assert!(
+            row("h4").contains("●") && row("h4").contains("1m"),
+            "{shown}"
+        );
+        assert!(shown.contains("notes 1/4"), "{shown}");
+        assert!(screen(&live(vec![]), 14).contains("no helpers in any open session"));
+    }
+
+    #[test]
+    fn only_a_running_helper_can_be_stopped_and_only_after_a_yes() {
+        let mut m = live(vec![
+            helper("h1", State::Finished, Some(130)),
+            helper("h2", State::Running, None),
+        ]);
+        m.apply_key(key(KeyCode::Char('x')));
+        assert_eq!(
+            m.apply_key(key(KeyCode::Char('y'))),
+            Step::Continue,
+            "h1 has ended"
+        );
+
+        m.apply_key(key(KeyCode::Down));
+        m.apply_key(key(KeyCode::Char('x')));
+        assert!(screen(&m, 14).contains("Stop \"task h2\"?"));
+        assert_eq!(m.apply_key(key(KeyCode::Esc)), Step::Continue);
+        assert_eq!(
+            m.apply_key(key(KeyCode::Char('y'))),
+            Step::Continue,
+            "cancelled"
+        );
+
+        m.apply_key(key(KeyCode::Char('x')));
+        // The answer is for the helper that was asked about, whatever moves.
+        m.update(live(vec![helper("h3", State::Running, None)]));
+        assert_eq!(
+            m.apply_key(key(KeyCode::Char('y'))),
+            Step::Stop("/helpers/session-a/h2".into())
+        );
+        m.set_notice("it was deleted".into());
+        assert!(screen(&m, 14).contains("it was deleted"));
+    }
+
+    #[test]
+    fn an_update_keeps_the_selected_helper_in_view() {
+        let mut m = live(vec![
+            helper("h1", State::Running, None),
+            helper("h2", State::Running, None),
+        ]);
+        m.apply_key(key(KeyCode::Down));
+        m.apply_key(key(KeyCode::Enter));
+        m.update(live(vec![helper("h2", State::Finished, Some(150))]));
+        assert_eq!(m.open_helper(), Some(Path::new("/helpers/session-a/h2")));
+        assert_eq!(m.selected_agent().unwrap().state, AgentState::Done);
+
+        m.update(live(vec![helper("h3", State::Running, None)]));
+        assert_eq!(m.open_helper(), None, "its output isn't h3's");
+        m.update(live(vec![]));
+        assert!(m.selected_agent().is_none());
+    }
+
+    #[test]
+    fn output_opens_at_its_end() {
+        let mut m = live(vec![helper("h1", State::Running, None)]);
+        m.apply_key(key(KeyCode::Enter));
+        assert!(screen(&m, 12).contains("hasn't printed anything"));
+        let output: String = (0..50).map(|n| format!("line {n}.\n\n")).collect();
+        m.set_output(output);
+        assert!(screen(&m, 12).contains("line 49."));
+        assert!(screen(&m, 12).contains("task h1 · running"));
+        for _ in 0..30 {
+            m.apply_key(key(KeyCode::Up));
+        }
+        let shown = screen(&m, 12);
+        assert!(
+            !shown.contains("line 49.") && shown.contains("line 3"),
+            "{shown}"
         );
     }
 }
