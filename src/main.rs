@@ -28,39 +28,12 @@ use gilamonster_agent::helpers::Helpers;
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
 use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
-    capabilities, carried, code_path, display, follow_no_target_report, follow_target,
+    brand, capabilities, carried, code_path, display, follow_no_target_report, follow_target,
     helper_server, helpers, launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli,
     Command, DisplayCmd,
 };
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
-
-/// Point newt-tui's brand seam at gila's own splash assets so `gila code` shows
-/// the gilamonster silhouette (docs/logos/gilly-*.txt) and "gilamonster"
-/// wordmark instead of newt's. Each var is set only if the operator hasn't
-/// already, so an explicit environment override still wins.
-///
-/// Activation note: this consumes the runtime brand seam added in newt-agent
-/// (PR #355 — NEWT_BRAND_LOGO_DIR/PREFIX/NAME/TAGLINE/PLUGINS). It takes visible
-/// effect once the inherited `newt-tui` git dep is re-pinned to a rev that
-/// includes that seam; until then these are inert env vars newt-tui ignores —
-/// harmless, and compiles against the current pin.
-#[allow(unused_unsafe)]
-fn set_brand_defaults() {
-    let set = |k: &str, v: &str| {
-        if std::env::var_os(k).is_none() {
-            // SAFETY: single-threaded — runs before any TUI/async work starts.
-            unsafe { std::env::set_var(k, v) };
-        }
-    };
-    set(
-        "NEWT_BRAND_LOGO_DIR",
-        concat!(env!("CARGO_MANIFEST_DIR"), "/docs/logos"),
-    );
-    set("NEWT_BRAND_LOGO_PREFIX", "gilly");
-    set("NEWT_BRAND_NAME", "gilamonster");
-    set("NEWT_BRAND_TAGLINE", "the agent matrix");
-}
 
 fn main() -> anyhow::Result<()> {
     // Agent Bridle's carried-coreutils shim may re-exec this same binary. Its
@@ -69,7 +42,7 @@ fn main() -> anyhow::Result<()> {
         std::process::exit(code);
     }
 
-    set_brand_defaults();
+    brand::use_gilas_name();
     let cli = Cli::parse();
     let command = cli.effective_command();
     let prepared_solve = match &command {
@@ -77,8 +50,10 @@ fn main() -> anyhow::Result<()> {
         _ => None,
     };
     // Surfaces that open the operator's own shell keep the operator's `PATH`.
+    // These two are also the ones that show newt's screens.
     if matches!(command, Command::Code { .. } | Command::Hotseat { .. }) {
         carried::use_carried_bash();
+        brand::use_gilas_artwork();
     }
     // Every gila surface is ambient: freeze the posture once, before Tokio.
     launch::apply_and_freeze_with_config(prepared_solve.as_ref().map(solve::PreparedSolve::config));

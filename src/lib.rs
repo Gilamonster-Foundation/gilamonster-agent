@@ -27,6 +27,7 @@ use clap::{Parser, Subcommand};
 
 pub mod agents_manifest;
 pub mod authority;
+pub mod brand;
 pub mod build_info;
 pub mod capabilities;
 pub mod carried;

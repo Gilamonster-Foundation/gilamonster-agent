@@ -597,6 +597,10 @@ fn run_newt(dir: &Path) -> Result<(State, Option<i32>)> {
     for name in CHILD_STRIPPED_AUTHORITY_ENV {
         command.env_remove(name);
     }
+    // A helper is newt, and signs its work as newt.
+    for name in crate::brand::SETTINGS {
+        command.env_remove(name);
+    }
     if let Some(config_dir) = &launch.config_dir {
         command.env(newt_core::config::NEWT_CONFIG_DIR_ENV, config_dir);
     }

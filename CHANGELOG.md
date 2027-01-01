@@ -46,6 +46,8 @@ v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gil
 - `gila hotseat` names the command that turns read-only protection on:
   `/settings posture hotseat` (#119). **0.5.0 names `/mode hotseat`, which newt
   rejects, so protection stays off there.**
+- `gila code` and `gila hotseat` show gila's name, version and logo in the header.
+  It said "Newt" with newt's version, and release packages had newt's logo.
 - What a turn prints stays in its pane in `gila cowork` and `gila cockpit`
   (#117).
 - Model cards in your newt settings apply in gila sessions (#120).
