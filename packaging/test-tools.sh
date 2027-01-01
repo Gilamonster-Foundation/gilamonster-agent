@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run the scripts models commonly write through the carried bash in
-# <release directory>/tools, with no other bash or tools on PATH.
+# <release directory>/tools, with no other bash or tools on PATH, and one through
+# the carried Monty.
 #
 #   packaging/test-tools.sh <release directory>
 set -euo pipefail
@@ -52,5 +53,12 @@ case $version in
 esac
 [ "$(ls "$tools/shell" | wc -l | tr -d ' ')" = 1 ] || { echo "FAIL tools/shell must hold only bash"; failed=1; }
 
-[ $failed = 0 ] && echo "carried bash: every script passed"
+printf 'print(sum(range(5)))\n' >sum.py
+case $("$tools/monty" sum.py 2>&1) in
+  10*) ;;
+  *) echo "FAIL monty: $("$tools/monty" sum.py 2>&1)"; failed=1 ;;
+esac
+[ -s "$tools/LICENSE-monty" ] || { echo "FAIL Monty's license is missing"; failed=1; }
+
+[ $failed = 0 ] && echo "carried tools: every script passed"
 exit $failed

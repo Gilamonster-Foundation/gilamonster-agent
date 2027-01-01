@@ -73,6 +73,47 @@ readings use the highest value on the graph.
 gila doesn't read GPUs or temperatures on your machine yet, so those show only
 in the replay.
 
+## Displays an agent writes
+
+In `gila code`, the model can write a display to suit what it is watching. It
+writes Python, which runs in [Monty](https://github.com/pydantic/monty), a
+Python interpreter that gives scripts no files, network, commands or environment
+variables. Each script gets its own process, 2 seconds and 64 MB.
+
+Release packages include Monty. If you built gila yourself, install it once:
+
+```bash
+pip install pydantic-monty-runtime==1.7.0
+```
+
+gila looks for `monty` in `GILA_MONTY`, then in `tools` beside its own program,
+then on `PATH`. Without it, the built-in display and display files still work.
+
+Open `gila monitor --follow` in another pane to see what the model puts up. A
+display that fails never replaces the one on screen.
+
+Displays that worked are kept in `displays` under `GILA_HOME`, up to 100. Only
+the script and the situation it was written for are kept, not readings. The
+model can find one and use it again, and it is told if this machine lacks a
+reading the display graphs.
+
+```bash
+gila display list
+gila display show <id>
+gila display run mine.py        # a script of your own
+gila display back
+gila display pin                # the model can't change the screen
+gila display unpin
+gila display script <id>
+gila display rename <id> "Disks"
+gila display delete <id>
+```
+
+The model can change the screen at most every 10 seconds. You can change it at
+any time. [guide.md](../src/display/guide.md) lists the functions a script can
+call, and [summary.py](../src/display/summary.py) is the built-in display as a
+script.
+
 ## Errors
 
 A file that isn't valid is refused with the place that is wrong:

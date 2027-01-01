@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build newt's carried tools at the revision gila pins, and stage them in
-# <release directory>/tools beside gila. Runs on Linux, macOS and Windows (Git
+# Build newt's carried tools at the revision gila pins, and stage them with Monty
+# in <release directory>/tools beside gila. Runs on Linux, macOS and Windows (Git
 # Bash). newt's own installer does most of the work and verifies what it
 # downloads.
 #
@@ -40,3 +40,14 @@ case $(uname -s) in
     ln -s ../brush "$stage/tools/shell/bash"
     ;;
 esac
+
+# pip checks the wheel against the hashes in monty.txt. Monty asks for a newer
+# Python than some build machines have, but its program doesn't use Python.
+python=$(command -v python3 || command -v python)
+wheel=$(mktemp -d)
+trap 'rm -rf "$wheel"' EXIT
+"$python" -m pip download --quiet --disable-pip-version-check --no-deps --require-hashes \
+  --only-binary=:all: --python-version 3.12 --dest "$wheel" -r "$gila/packaging/monty.txt"
+"$python" -m zipfile -e "$wheel"/*.whl "$wheel/monty"
+install -m 755 "$wheel"/monty/*.data/scripts/monty* "$stage/tools/"
+install -m 644 "$wheel"/monty/*.dist-info/licenses/LICENSE "$stage/tools/LICENSE-monty"
