@@ -81,6 +81,18 @@ fn main() {
             .token_file
             .parent()
             .expect("fixture token has instance parent");
+        // Prepare the replacement completely, then wait for gila's readiness
+        // probe. gila blocks on that request, so it cannot see the directory
+        // half swapped and kill this process before the replacement is in place.
+        let name = instance_dir
+            .file_name()
+            .expect("instance name")
+            .to_string_lossy();
+        let replacement = instance_dir.with_file_name(format!("{name}.fixture-replacement"));
+        fs::create_dir(&replacement).expect("fixture create unowned replacement directory");
+        fs::write(replacement.join("replacement-sentinel"), b"preserve")
+            .expect("fixture replacement sentinel");
+        let (probe, _) = listener.accept().expect("fixture readiness probe");
         #[cfg(not(windows))]
         fs::remove_dir_all(instance_dir).expect("fixture remove owned instance directory");
         #[cfg(windows)]
@@ -88,10 +100,6 @@ fn main() {
             // Move open secrets individually before renaming their directory:
             // Windows forbids renaming a directory with open descendants even
             // when those descendants were opened with delete sharing.
-            let name = instance_dir
-                .file_name()
-                .expect("instance name")
-                .to_string_lossy();
             let staging = instance_dir.with_file_name(format!("{name}.fixture-staging"));
             let retained = instance_dir.with_file_name(format!("{name}.fixture-retained"));
             fs::create_dir(&staging).expect("secret staging directory");
@@ -107,9 +115,8 @@ fn main() {
             }
             fs::remove_dir(&staging).expect("remove empty secret staging directory");
         }
-        fs::create_dir(instance_dir).expect("fixture create unowned replacement directory");
-        fs::write(instance_dir.join("replacement-sentinel"), b"preserve")
-            .expect("fixture replacement sentinel");
+        fs::rename(&replacement, instance_dir).expect("fixture install replacement directory");
+        drop(probe);
     }
     if fs::read_to_string(cwd.join(".fixture-mode"))
         .is_ok_and(|mode| mode.trim() == "cleanup-token-dir")
@@ -351,16 +358,21 @@ fn write_runtime_metadata(config: &Config, actual_addr: SocketAddr, base_url: &s
                 .expect("fixture complete runtime JSON");
             file.flush().expect("fixture flush completed runtime JSON");
         }
+        "runtime-multiple" => {
+            // Keep the first file incomplete until the second exists, so gila
+            // never sees a single valid file and starts normally.
+            let mut first = secure_create(&runtime_file, b"");
+            let second = config
+                .runtime_dir
+                .join(format!("nbserver-{}.json", pid.saturating_add(1)));
+            secure_create(&second, &encoded);
+            first
+                .write_all(&encoded)
+                .expect("fixture complete first runtime file");
+        }
         _ => {
             secure_create(&runtime_file, &encoded);
         }
-    }
-
-    if mode == "runtime-multiple" {
-        let second = config
-            .runtime_dir
-            .join(format!("nbserver-{}.json", pid.saturating_add(1)));
-        secure_create(&second, &encoded);
     }
     runtime_file
 }
