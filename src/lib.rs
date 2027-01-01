@@ -47,6 +47,7 @@ pub mod gila_commit_msg;
 pub mod gila_completion;
 pub mod gila_daily;
 pub mod gila_dev;
+pub mod gila_dock;
 #[cfg(feature = "native-git")]
 pub mod gila_git;
 pub mod gila_ideas;
@@ -67,6 +68,8 @@ pub mod gila_status;
 pub mod gila_todos;
 pub mod gila_update;
 pub mod gila_version;
+#[cfg(feature = "voice")]
+pub mod gila_voice;
 pub mod gila_worktree;
 pub mod gila_wsl;
 pub mod helper_server;
@@ -85,6 +88,7 @@ pub mod scrybe;
 pub mod session_config;
 pub mod solve;
 pub mod solve_contract;
+pub mod turn_log;
 pub mod venv;
 
 /// The `gila` command-line surface. Parsed in `main`, re-exported here so the
@@ -420,6 +424,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: WorktreeCmd,
     },
+    /// Choose which devices may join a session shared with `/dock server`.
+    Dock {
+        #[command(subcommand)]
+        cmd: gila_dock::DockCmd,
+    },
     /// Jupyter notebook tooling (compiled with `--features jupyter`): execute
     /// notebooks and own the notebook-server lifecycle. Compiled out by
     /// default; `gila jupyter` is only present when the `jupyter` feature is on.
@@ -435,6 +444,14 @@ pub enum Command {
     Jupyter {
         #[command(subcommand)]
         action: gila_jupyter::JupyterCmd,
+    },
+    /// Speak, listen and list audio devices, all on this machine (compiled with
+    /// `--features voice`). Settings are in `voice.toml` under GILA_HOME
+    /// (default ~/.gila).
+    #[cfg(feature = "voice")]
+    Voice {
+        #[command(subcommand)]
+        cmd: gila_voice::VoiceCmd,
     },
     /// Serve the helper tools to the model. gila starts this itself.
     #[command(hide = true)]

@@ -584,8 +584,14 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // from day one (Phase 1 of the parity plan). Commands graduate out of
         // this arm as they gain their own `Command` variant.
         // Jupyter notebook tooling — compiled out unless `--features jupyter`.
+        Command::Dock { cmd } => match gilamonster_agent::gila_dock::run(cmd)? {
+            0 => Ok(()),
+            code => std::process::exit(code),
+        },
         #[cfg(feature = "jupyter")]
         Command::Jupyter { action } => run_jupyter(action).await,
+        #[cfg(feature = "voice")]
+        Command::Voice { cmd } => gilamonster_agent::gila_voice::run(cmd).await,
         Command::HelperServer {
             config,
             config_dir,
@@ -1507,11 +1513,10 @@ fn run_cowork(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
 
     // Seed the cowork framing so the agent knows it shares a screen with the
     // human's shell.
-    let driver = TurnDriver::with_transcript(
+    let mut app = CoworkApp::new(
         driver_config,
         vec![MemMessage::system(COWORK_SYSTEM_PROMPT)],
     );
-    let mut app = CoworkApp::new(ObservationChannel::new(driver));
     // #48: the tmux prefix dispatcher. Every keystroke passes through it before
     // reaching the PTY, so a bare Ctrl+B arms a prefix instead of leaking 0x02
     // into the user's shell.

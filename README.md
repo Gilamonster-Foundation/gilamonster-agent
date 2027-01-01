@@ -39,6 +39,23 @@ bridge cannot be prebuilt portably, so the Python-backed command groups
 delegate to a `gila` from the Python gilabot package if one is on PATH. Build
 from source with `just install` for the in-process bridge.
 
+### Speech
+
+`gila voice` speaks text, transcribes the microphone and lists audio devices.
+Everything runs on your machine. It is an optional part of a source build:
+
+```bash
+CARGO_TARGET_DIR="$PWD/target" cargo install --path . --features voice
+gila voice devices
+gila voice say "The build passed."
+gila voice listen
+```
+
+The build needs CMake and a C++ compiler, and on Linux the ALSA headers
+(`libasound2-dev`). The target directory must be named `target`. `say` and
+`listen` need the [agent-voice models](https://github.com/Gilamonster-Foundation/agent-voice#models).
+Settings are in `~/.gila/voice.toml`.
+
 ## Use
 
 ```bash
@@ -89,6 +106,7 @@ For local Newt changes, run `just overlay-on`, edit the generated
 | [docs/decisions/ambient_native_shell_default.md](docs/decisions/ambient_native_shell_default.md) | The ambient-authority policy summarized above |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the hybrid Rust/Python command dispatch works |
 | [docs/COMMANDS.md](docs/COMMANDS.md) | Per-command routing: Rust-native, in-process Python, or shell-delegate |
+| [docs/SHARING.md](docs/SHARING.md) | Share a `gila code` session with another device, or join one |
 | [docs/DISPLAYS.md](docs/DISPLAYS.md) | `gila monitor` and the display file format |
 | [docs/HELPERS.md](docs/HELPERS.md) | Confined newt agents that `gila code` can hand tasks to |
 | [docs/MIGRATION.md](docs/MIGRATION.md) | Switching a Python gilabot daily driver to `gila` |
