@@ -71,6 +71,20 @@ gila monitor               # this machine at a glance
 
 See `gila --help` for all commands.
 
+### The model's `bash`
+
+Release packages carry [Brush](https://github.com/reubeno/brush) as `bash`, so
+the model has the same shell on Windows, macOS and Linux, even where Bash isn't
+installed. `gila code` and `gila hotseat` put it first on the `PATH` of the
+commands they run. Inside it, common commands such as `ls`, `grep` and `sort`
+are carried too. Your own shell and system Bash stay as they are.
+
+- Brush isn't fully compatible with GNU Bash. Set `GILA_BASH=system` to use the
+  `bash` you already have.
+- On macOS and Linux, a script starting with `#!/bin/bash` still runs in the
+  system Bash.
+- A build from source has no carried `bash` and uses yours.
+
 ## Develop
 
 ```bash

@@ -1,0 +1,8 @@
+# Monty runs the displays models write (src/display/script.rs). These are the
+# wheels for the platforms in release.yml. Each holds one program and its
+# licenses. To update, take the hashes from
+# https://pypi.org/project/pydantic-monty-runtime/#files
+pydantic-monty-runtime==1.7.0 \
+  --hash=sha256:206a7533bdb1743f6ac1d55dd608dbaca509da7d0c865a9ebc0ea3244d2ca112 \
+  --hash=sha256:e7636925b62abb56d411ca49c9be243858e2725c70658d8bd8bd87414901024a \
+  --hash=sha256:ab2e7c3403d1be3add579959ea0810ac9c7279164d60b01d5a8589b7482d1569
