@@ -8,6 +8,50 @@ their historical tags **`v0.1.0`** ≡ v0.3.1 and **`v0.2.0`** ≡ v0.3.2). As o
 airframe (see the v0.4.0 entry and ROADMAP's renumbering note); the unshipped
 cockpit milestones continue inside 0.4.x.
 
+## Unreleased — v0.6.0
+
+Requires Rust 1.98 to build. Runs on newt `eab53bc2`, after its 0.9.1 line
+opened. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gilamonster-agent/issues/103).
+
+### Added
+
+- **Helper agents** (#106, #122): the model in `gila code` can hand a task to a
+  newt helper, which works in its own Git worktree and is confined by
+  agent-bridle. `gila matrix` shows the helpers of every open session, what they
+  print, and stops one with `x`. See [docs/HELPERS.md](docs/HELPERS.md).
+- **`bash` on every platform** (#107): release packages carry Brush, which
+  `gila code` and `gila hotseat` give the model as `bash`. Set
+  `GILA_BASH=system` to use your own.
+- **Shared sessions** (#108): `/dock server` in `gila code` shares a session with
+  another gila, a newt or a phone over Agent Mesh. `gila dock` approves, lists
+  and revokes devices. A device you allow to send prompts has your access to this
+  machine. See [docs/SHARING.md](docs/SHARING.md).
+- **Several machines in one gila** (#109): `gila cockpit --dock` opens a pane for
+  each machine, and `gila matrix --dock` lists their sessions.
+- **Displays** (#110, #111, #112): `gila monitor` shows this machine at a glance.
+  The model can write its own displays in Python, run by Pydantic's Monty, and
+  gila keeps the ones that work for reuse. Follow along with
+  `gila monitor --follow`. See [docs/DISPLAYS.md](docs/DISPLAYS.md).
+- **Speech** (#113): `gila voice` speaks, transcribes and lists audio devices.
+  In `gila cowork` and `gila cockpit`, F8 dictates into your draft and F10 turns
+  spoken replies on. Only in a source build with `--features voice`.
+
+### Changed
+
+- gila no longer contains agent-bridle (#105). It already ran with your own
+  permissions, so its tools work as before.
+
+### Fixed
+
+- `gila hotseat` names the command that turns read-only protection on:
+  `/settings posture hotseat` (#119). **0.5.0 names `/mode hotseat`, which newt
+  rejects, so protection stays off there.**
+- What a turn prints stays in its pane in `gila cowork` and `gila cockpit`
+  (#117).
+- Model cards in your newt settings apply in gila sessions (#120).
+- `gila jupyter` releases its registry lock when it is done (#101), and doesn't
+  secure a private folder again on Windows (#121).
+
 ## v0.5.0 — Jupyter, the cockpit runtime, and installers (2026-11-05)
 
 Requires Rust 1.91 to build. Prebuilt installers for every release from

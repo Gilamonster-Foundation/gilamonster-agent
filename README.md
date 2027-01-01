@@ -7,8 +7,9 @@
 > Experimental Rust agent cockpit built on [newt-agent](https://github.com/Gilamonster-Foundation/newt-agent).
 
 `gila` embeds pinned Newt crates; it is not a Newt plugin. It adds a
-human-owned PTY, read-only observation, capability packages, and
-`cockpit`/FleetView previews. Every `gila` surface runs with the operator's
+human-owned PTY, read-only observation, capability packages, confined helper
+agents, sessions shared between machines, monitoring displays the model can
+write, and optional speech. Every `gila` surface runs with the operator's
 own host filesystem, network, and command authority on the native shell.
 There is no OCAP mode: Gila trades confinement for pragmatism; Newt remains
 the confined airframe. See the
@@ -75,8 +76,9 @@ gila cowork ./project      # agent chat above a PTY shell
 gila follow session.log    # read-only shell observer
 gila cap --help            # optional capability packages
 gila cockpit               # multiplexer preview
-gila matrix --mock         # FleetView preview
+gila matrix                # your helper agents, live
 gila monitor               # this machine at a glance
+gila dock list             # devices that may join your sessions
 ```
 
 See `gila --help` for all commands.
@@ -116,7 +118,8 @@ For local Newt changes, run `just overlay-on`, edit the generated
 | [docs/decisions/ambient_native_shell_default.md](docs/decisions/ambient_native_shell_default.md) | The ambient-authority policy summarized above |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the hybrid Rust/Python command dispatch works |
 | [docs/COMMANDS.md](docs/COMMANDS.md) | Per-command routing: Rust-native, in-process Python, or shell-delegate |
-| [docs/SHARING.md](docs/SHARING.md) | Share a `gila code` session with another device, or join one |
+| [docs/HELPERS.md](docs/HELPERS.md) | Helper agents and what confines them |
+| [docs/SHARING.md](docs/SHARING.md) | Share a `gila code` session, join one, or watch several machines |
 | [docs/DISPLAYS.md](docs/DISPLAYS.md) | `gila monitor` and the display file format |
 | [docs/HELPERS.md](docs/HELPERS.md) | Confined newt agents that `gila code` can hand tasks to |
 | [docs/MIGRATION.md](docs/MIGRATION.md) | Switching a Python gilabot daily driver to `gila` |

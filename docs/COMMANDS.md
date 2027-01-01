@@ -45,6 +45,8 @@ to `src/delegate.rs`.
 | `log activity` | Rust-native | |
 | `log prompt` | Rust-native | |
 | `worktree` | Rust-native | |
+| `matrix` | Rust-native | Helper agents, and docked machines with `--dock`. See [HELPERS.md](HELPERS.md) |
+| `voice` | Rust-native | Only with `--features voice`. See the README |
 | `dock` | Rust-native | Devices that may join a shared session. See [SHARING.md](SHARING.md) |
 | `confluence` | In-process Python | pyo3 bridge into `gilabot.main()` |
 | `jira` | In-process Python | |
