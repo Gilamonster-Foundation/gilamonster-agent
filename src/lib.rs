@@ -99,6 +99,34 @@ pub struct Cli {
     pub command: Option<Command>,
 }
 
+/// What `gila display` can do. Displays are named by the id `list` shows.
+#[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
+pub enum DisplayCmd {
+    /// List the displays that can be reused, latest first.
+    List,
+    /// Put a display on screen.
+    Show { id: String },
+    /// Run a script and put its display on screen.
+    Run {
+        script: PathBuf,
+        /// What the display is for.
+        #[arg(long, default_value = "")]
+        situation: String,
+    },
+    /// Go back to the display shown before this one.
+    Back,
+    /// Keep the current display up. The agent can't replace it.
+    Pin,
+    /// Let the agent change the screen again.
+    Unpin,
+    /// Print a display's script.
+    Script { id: String },
+    /// Give a display another title.
+    Rename { id: String, title: String },
+    /// Delete a display.
+    Delete { id: String },
+}
+
 /// `gila` subcommands. `Code` inherits newt's TUI; `Follow` is the read-only
 /// "follow me" shell observer; `Matrix` is the (not-yet built) extension layer.
 #[derive(Subcommand, Debug, PartialEq, Eq)]
@@ -203,12 +231,29 @@ pub enum Command {
         /// A display file to show instead of the built-in Summary.
         #[arg(long, value_name = "FILE")]
         display: Option<PathBuf>,
+        /// Show what the agent in `gila code` put on screen, as it changes.
+        #[arg(long, conflicts_with = "display")]
+        follow: bool,
         /// Show five made-up machines instead of this one.
         #[arg(long)]
         replay: bool,
         /// Print one screen of this size as text and exit.
         #[arg(long, value_name = "COLUMNSxROWS", value_parser = display::parse_size)]
         print: Option<(u16, u16)>,
+    },
+    /// Manage the monitoring displays an agent has written.
+    ///
+    /// `gila monitor --follow` shows the one on screen.
+    Display {
+        #[command(subcommand)]
+        action: DisplayCmd,
+    },
+    /// Serve the display tools to the model. gila starts this itself.
+    #[command(hide = true)]
+    DisplayServer {
+        /// Serve made-up machines instead of this one, to try out a model.
+        #[arg(long)]
+        replay: Option<display::server::Replay>,
     },
     /// Open the **cockpit** — the tmux-semantics multiplexer: tabs + panes with
     /// prefix keybindings (`Ctrl+B c` new chat tab, `Ctrl+B "` shell pane, arrows

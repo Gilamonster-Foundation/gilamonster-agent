@@ -119,6 +119,11 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/ci-python/bin"
           ln -sf "$(command -v python3)" "$GITHUB_WORKSPACE/ci-python/bin/python"
+      - name: install Monty for the display script tests
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check pydantic-monty-runtime==1.7.0
+          echo "GILA_REQUIRE_MONTY=1" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -177,6 +182,11 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/ci-python/bin"
           ln -sf "$(command -v python3)" "$GITHUB_WORKSPACE/ci-python/bin/python"
+      - name: install Monty for the display script tests
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check pydantic-monty-runtime==1.7.0
+          echo "GILA_REQUIRE_MONTY=1" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools-preview
@@ -261,6 +271,11 @@ jobs:
           $py = (Get-Command python).Source
           Copy-Item $py "$env:GITHUB_WORKSPACE/ci-python/python.exe" -Force
         shell: pwsh
+      - name: install Monty for the display script tests
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check pydantic-monty-runtime==1.7.0
+          echo "GILA_REQUIRE_MONTY=1" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
