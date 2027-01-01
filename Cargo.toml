@@ -53,10 +53,11 @@ required-features = ["jupyter-test-fixture"]
 # A binary never needs crates.io, so the git-dep is the correct *permanent*
 # shape, not a stopgap. For LOCAL dev a git-ignored `.cargo/config.toml`
 # overlays these onto the local newt checkout (see .cargo/config.toml.template);
-# CI uses the pinned `rev` below. The rev is newt-agent eab53bc2 — main on
-# 2027-01-01 (after 0.9.1, not yet tagged). newt's default features add
-# agent-bridle, which gila must not carry (#105), so they are off here.
-# tests/dependencies.rs checks that.
+# CI uses the pinned `rev` below. The rev is newt-agent eab53bc2, from main on
+# 2027-01-01. It has four changes that gila needs and newt's v0.9.1 tag lacks
+# (newt-agent#4021, #4022, #4023 and #4026). Pinning v0.9.1 would bring back
+# agent-bridle, which gila must not carry (#105). newt's default features add
+# it too, so they are off here. tests/dependencies.rs checks that.
 #
 # newt-tui pulls the lean chat + agentic-coding TUI (and, transitively,
 # newt-core / newt-inference / newt-tools / newt-skills / newt-mcp-client).
