@@ -12,6 +12,10 @@
 //!   kills its MCP servers outright, so the server can't be trusted to clean up.
 //! - `newt headless` does the work.
 //!
+//! FleetView watches from a process of its own ([`sessions`], #122). A status
+//! file can say "running" long after a crash, so the server and each
+//! `helper-run` hold a file lock. The system releases it however they end.
+//!
 //! # What a helper leaves behind is untrusted
 //!
 //! It can write anything in its worktree, including the `.git` file that says
@@ -34,6 +38,14 @@ use serde::{Deserialize, Serialize};
 pub const MAX_RUNNING: usize = 4;
 /// The most diff text handed to the model. The patch file is complete.
 const MAX_DIFF_BYTES: usize = 24 * 1024;
+/// Locked by [`Helpers`] in a session's folder while the session lasts.
+const SESSION_LOCK: &str = "session.lock";
+/// Locked by [`supervise`] in a helper's folder while the helper runs.
+const RUN_LOCK: &str = "run.lock";
+/// Its presence in a helper's folder asks [`supervise`] to stop the helper.
+const STOP: &str = "stop";
+/// Seconds a helper may take to lock [`RUN_LOCK`] after it is started.
+const STARTING: u64 = 5;
 /// How far back to look for a helper's output. Its records take some of it.
 const MAX_LOG_BYTES: u64 = 256 * 1024;
 
@@ -171,6 +183,7 @@ pub struct Helpers {
     gila: PathBuf,
     running: BTreeMap<String, Child>,
     next: u32,
+    _alive: std::fs::File,
 }
 
 impl Helpers {
@@ -193,6 +206,8 @@ impl Helpers {
             .tempdir_in(root)
             .with_context(|| format!("failed to create a folder in {}", root.display()))?
             .keep();
+        let alive = std::fs::File::create(session.join(SESSION_LOCK))?;
+        alive.lock()?;
         Ok(Self {
             // newt compares grants with real paths.
             session: session.canonicalize()?,
@@ -203,6 +218,7 @@ impl Helpers {
             gila: std::env::current_exe().context("failed to find gila's own program")?,
             running: BTreeMap::new(),
             next: 1,
+            _alive: alive,
         })
     }
 
@@ -283,6 +299,7 @@ impl Helpers {
             exit_code: None,
         };
         write_status(dir, &status)?;
+        std::fs::File::create(dir.join(RUN_LOCK))?;
         let mut command = Command::new(&self.gila);
         command
             .arg("helper-run")
@@ -335,13 +352,7 @@ impl Helpers {
 
     /// The end of what the helper has printed.
     pub fn output(&self, id: &str, bytes: usize) -> Result<String> {
-        let text = tail(&self.dir(id)?.join("output.log"), MAX_LOG_BYTES)?;
-        let mut text = without_records(&text);
-        let mut start = text.len().saturating_sub(bytes);
-        while !text.is_char_boundary(start) {
-            start += 1;
-        }
-        Ok(text.split_off(start))
+        output_of(&self.dir(id)?, bytes)
     }
 
     /// Stop a helper and wait until it is gone. Its worktree stays.
@@ -405,6 +416,98 @@ impl Drop for Helpers {
     }
 }
 
+/// A gila session that is still open, and its helpers, oldest first.
+pub struct Session {
+    pub repository: PathBuf,
+    pub helpers: Vec<Report>,
+}
+
+/// The open sessions under `root` that have started a helper, oldest first. For
+/// watching from another process. What can't be read, for example because it is
+/// being deleted, is left out.
+#[must_use]
+pub fn sessions(root: &Path) -> Vec<Session> {
+    let folders = |dir: &Path| {
+        let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        entries.map(|entry| entry.path()).collect::<Vec<_>>()
+    };
+    let mut sessions: Vec<Session> = folders(root)
+        .iter()
+        .filter(|session| is_locked(&session.join(SESSION_LOCK)))
+        .filter_map(|session| {
+            let mut helpers: Vec<(u32, Report, PathBuf)> = folders(session)
+                .iter()
+                .filter_map(|dir| watch(dir))
+                .collect();
+            helpers.sort_by_key(|(number, ..)| *number);
+            let repository = helpers.first()?.2.clone();
+            let helpers = helpers.into_iter().map(|(_, report, _)| report).collect();
+            Some(Session {
+                repository,
+                helpers,
+            })
+        })
+        .collect();
+    sessions.sort_by_key(|session| {
+        let first = &session.helpers[0];
+        (first.status.started, first.worktree.clone())
+    });
+    sessions
+}
+
+/// One helper's number, report and repository, read from its folder.
+fn watch(dir: &Path) -> Option<(u32, Report, PathBuf)> {
+    let id = dir.file_name()?.to_str()?;
+    let number = id.strip_prefix('h')?.parse().ok()?;
+    let launch = read_launch(dir).ok()?;
+    // Read the lock first: a helper that ends in between has written its status.
+    let running = is_locked(&dir.join(RUN_LOCK));
+    let mut status = read_status(dir).ok()?;
+    if status.state == State::Running && !running && now() > status.started + STARTING {
+        status.state = State::Stopped;
+    }
+    let report = Report {
+        id: id.to_string(),
+        title: launch.title,
+        status,
+        worktree: dir.join("tree"),
+    };
+    Some((number, report, launch.repository))
+}
+
+/// Whether a process holds the lock on `file`.
+fn is_locked(file: &Path) -> bool {
+    std::fs::File::open(file).is_ok_and(|file| {
+        matches!(
+            file.try_lock_shared(),
+            Err(std::fs::TryLockError::WouldBlock)
+        )
+    })
+}
+
+/// Ask for the helper in `dir` to be stopped. Returns before it has ended.
+///
+/// # Errors
+/// When the helper's folder can't be written.
+pub fn request_stop(dir: &Path) -> Result<()> {
+    std::fs::File::create(dir.join(STOP))?;
+    Ok(())
+}
+
+/// The last `bytes` of what the helper in `dir` has printed.
+///
+/// # Errors
+/// When its log can't be read.
+pub fn output_of(dir: &Path, bytes: usize) -> Result<String> {
+    let text = tail(&dir.join("output.log"), MAX_LOG_BYTES)?;
+    let mut text = without_records(&text);
+    let mut start = text.len().saturating_sub(bytes);
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    Ok(text.split_off(start))
+}
+
 /// newt's grants file. Reading stays open, as it is for gila's own model. With
 /// no hosts granted, newt also keeps the programs a helper runs off the network:
 /// always on macOS, and on Linux where the kernel's Landlock covers it.
@@ -449,6 +552,9 @@ fn inside(tree: &Path, path: &str) -> Result<PathBuf> {
 /// # Errors
 /// When newt can't be started or the outcome can't be recorded.
 pub fn supervise(dir: &Path) -> Result<()> {
+    // Held until this process ends. A reader may hold it for a moment.
+    let running = std::fs::File::create(dir.join(RUN_LOCK))?;
+    running.lock()?;
     let mut status = read_status(dir)?;
     let outcome = run_newt(dir);
     status.ended = Some(now());
@@ -523,6 +629,9 @@ fn run_newt(dir: &Path) -> Result<(State, Option<i32>)> {
         if let Err(std::sync::mpsc::RecvTimeoutError::Disconnected) =
             parent_closed.recv_timeout(Duration::from_millis(100))
         {
+            break;
+        }
+        if dir.join(STOP).exists() {
             break;
         }
     }
@@ -739,7 +848,9 @@ fn tail(path: &Path, bytes: u64) -> Result<String> {
     Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
-fn now() -> u64 {
+/// Seconds since 1970, as in [`Status`].
+#[must_use]
+pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
