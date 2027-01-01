@@ -164,6 +164,9 @@ fn main() {
             .expect("fixture shutdown marker");
         thread::sleep(Duration::from_millis(750));
     }
+    if fs::read_to_string(&mode_path).is_ok_and(|mode| mode.trim() == "shutdown-dropped") {
+        thread::sleep(Duration::from_millis(300));
+    }
     drop(listener);
     let _ = fs::remove_file(runtime_file);
     let _ = fs::write(cwd.join(".fixture-stopped"), b"stopped");
@@ -530,7 +533,10 @@ fn handle_request(stream: &mut TcpStream, token: &str, base_path: &str, mode_pat
             write_response(stream, "204 No Content", b"");
             return false;
         }
-        write_response(stream, "204 No Content", b"");
+        // What a second stop sees while the server is already going down.
+        if mode.trim() != "shutdown-dropped" {
+            write_response(stream, "204 No Content", b"");
+        }
         return true;
     }
 

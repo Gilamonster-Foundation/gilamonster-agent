@@ -158,6 +158,11 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // path + roster are unit-tested in `fleet.rs`; this arm owns only the raw
         // terminal loop (the by-design-uncovered tty surface) and the print.
         Command::Matrix { mock } => run_matrix(mock),
+        Command::Monitor {
+            display,
+            replay,
+            print,
+        } => run_monitor(display.as_deref(), replay, print),
         // Cockpit: the tmux-semantics multiplexer. This first slice renders the
         // tab/pane layout (composing cockpit.rs + layout.rs) and drives it with
         // the keys.rs prefix dispatcher; live per-pane drivers + the ambient
@@ -1152,6 +1157,75 @@ fn run_cockpit(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
 
     guard.restore();
     loop_result
+}
+
+/// Show a display full-screen, or print it once.
+fn run_monitor(
+    file: Option<&std::path::Path>,
+    replay: bool,
+    print: Option<(u16, u16)>,
+) -> anyhow::Result<()> {
+    use anyhow::Context;
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+    use gilamonster_agent::display::{data, render, Display, SUMMARY};
+    use ratatui::backend::CrosstermBackend;
+    use ratatui::Terminal;
+
+    let display = match file {
+        Some(file) => std::fs::read_to_string(file)
+            .map_err(anyhow::Error::from)
+            .and_then(|text| Display::parse(&text))
+            .with_context(|| format!("can't show {}", file.display()))?,
+        None => Display::parse(SUMMARY)?,
+    };
+    let mut local = (!replay).then(data::Local::default);
+    let mut hosts = match &mut local {
+        Some(local) => {
+            let mut host = data::Host::new(data::Local::name());
+            host.push(local.sample());
+            vec![host]
+        }
+        None => data::replay(),
+    };
+    if let Some((width, height)) = print {
+        if let Some(local) = &mut local {
+            // CPU and network use need a second reading.
+            std::thread::sleep(Duration::from_secs(1));
+            hosts[0].push(local.sample());
+        }
+        let text = render::to_text(&display, &hosts, data::now(), width, height);
+        print!("{text}");
+        return Ok(());
+    }
+
+    setup_terminal()?;
+    let mut guard = TerminalGuard::new(restore_terminal);
+    let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+    let mut sampled = std::time::Instant::now();
+    let result: anyhow::Result<()> = (|| loop {
+        if let Some(local) = &mut local {
+            if sampled.elapsed() >= Duration::from_secs(1) {
+                sampled = std::time::Instant::now();
+                hosts[0].push(local.sample());
+            }
+        }
+        terminal.draw(|frame| {
+            let area = frame.area();
+            render::render(&display, &hosts, data::now(), area, frame.buffer_mut());
+        })?;
+        if event::poll(Duration::from_millis(250))? {
+            if let Event::Key(key) = event::read()? {
+                let quit = matches!(key.code, KeyCode::Char('q') | KeyCode::Esc)
+                    || (key.code == KeyCode::Char('c')
+                        && key.modifiers.contains(KeyModifiers::CONTROL));
+                if quit && key.kind != KeyEventKind::Release {
+                    return Ok(());
+                }
+            }
+        }
+    })();
+    guard.restore();
+    result
 }
 
 /// `gila matrix` — print the scaffold notice, or (`--mock`) open the FleetView

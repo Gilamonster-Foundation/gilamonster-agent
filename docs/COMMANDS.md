@@ -18,6 +18,7 @@ to `src/delegate.rs`.
 | `helper-server` / `helper-run` | Rust-native | Started by `gila code` for [helper agents](HELPERS.md), not by hand |
 | `follow` / `hotseat` / `cockpit` | Rust-native | Ambient; observer panes are read-only by tool budget |
 | `capabilities` | Rust-native | MCP is opt-in and admission-gated |
+| `monitor` | Rust-native | Reads this machine only. See [DISPLAYS.md](DISPLAYS.md) |
 | `git commit` | Rust-native | libgit2, incl. `--bulk` |
 | `git tend` | Rust-native | git2-based profiles |
 | `version` | Rust-native | |
