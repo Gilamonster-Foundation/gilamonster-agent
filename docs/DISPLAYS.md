@@ -80,14 +80,14 @@ writes Python, which runs in [Monty](https://github.com/pydantic/monty), a
 Python interpreter that gives scripts no files, network, commands or environment
 variables. Each script gets its own process, 2 seconds and 64 MB.
 
-Install Monty once:
+Release packages include Monty. If you built gila yourself, install it once:
 
 ```bash
 pip install pydantic-monty-runtime==1.7.0
 ```
 
-gila looks for `monty` in `GILA_MONTY`, then beside its own program, then on
-`PATH`. Without it, the built-in display and display files still work.
+gila looks for `monty` in `GILA_MONTY`, then in `tools` beside its own program,
+then on `PATH`. Without it, the built-in display and display files still work.
 
 Open `gila monitor --follow` in another pane to see what the model puts up. A
 display that fails never replaces the one on screen.

@@ -22,14 +22,24 @@ vendor: "Gilamonster Foundation"
 homepage: "https://github.com/Gilamonster-Foundation/gilamonster-agent"
 license: "Apache-2.0"
 contents:
+  # gila finds tools/ beside its real program, so only links go in /usr/bin.
   - src: ./staging/gila
-    dst: /usr/bin/gila
+    dst: /usr/lib/gilamonster-agent/gila
     file_info:
       mode: 0755
   - src: ./staging/gila-headless
-    dst: /usr/bin/gila-headless
+    dst: /usr/lib/gilamonster-agent/gila-headless
     file_info:
       mode: 0755
+  - src: ./staging/tools
+    dst: /usr/lib/gilamonster-agent/tools
+    type: tree
+  - src: ../lib/gilamonster-agent/gila
+    dst: /usr/bin/gila
+    type: symlink
+  - src: ../lib/gilamonster-agent/gila-headless
+    dst: /usr/bin/gila-headless
+    type: symlink
   - src: ./LICENSE
     dst: /usr/share/doc/gilamonster-agent/LICENSE
   - src: ./README.md

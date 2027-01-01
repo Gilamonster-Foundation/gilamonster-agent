@@ -29,6 +29,7 @@ pub mod agents_manifest;
 pub mod authority;
 pub mod build_info;
 pub mod capabilities;
+pub mod carried;
 #[cfg(feature = "langchain")]
 pub mod chain;
 pub mod cockpit;
