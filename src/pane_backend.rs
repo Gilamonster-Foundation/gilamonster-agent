@@ -35,6 +35,7 @@ use newt_core::agentic::{TurnDriver, TurnStatus};
 use crate::authority::{self, PaneKind};
 use crate::cowork::TurnState;
 use crate::pty::{encode_key, pty_size_for, screen_to_lines, PtyShell, PtyWriter, SharedScreen};
+use crate::speech::{dictate, Speech};
 use crate::turn_log::TurnLog;
 
 /// The live resource behind one cockpit pane.
@@ -126,6 +127,7 @@ pub struct ChatPaneBackend {
     log: TurnLog,
     input: String,
     status: TurnState,
+    speech: Speech,
 }
 
 impl ChatPaneBackend {
@@ -157,6 +159,7 @@ impl ChatPaneBackend {
             log,
             input: String::new(),
             status: TurnState::Idle,
+            speech: Speech::default(),
         }
     }
 
@@ -199,6 +202,7 @@ impl ChatPaneBackend {
             return false;
         }
         self.log.clear();
+        self.speech.hush();
         match self.driver.submit(text.to_string()) {
             Ok(()) => {
                 self.log.starts_after(self.driver.transcript().len());
@@ -226,10 +230,12 @@ impl PaneBackend for ChatPaneBackend {
         let mut lines = self.log.render(self.driver.transcript(), width);
         // Keep the tail visible: the pane is a scroller, and the newest turn is
         // what the operator is watching. One row is reserved for the prompt.
-        let room = (height.max(1) as usize).saturating_sub(1);
+        let speech = self.speech.status();
+        let room = (height.max(1) as usize).saturating_sub(1 + usize::from(speech.is_some()));
         if lines.len() > room {
             lines.drain(..lines.len() - room);
         }
+        lines.extend(speech.map(|text| Line::styled(text, Style::default().fg(Color::Yellow))));
         lines.push(Line::from(vec![
             Span::styled("▸ ", Style::default().fg(Color::Cyan)),
             Span::raw(self.input.clone()),
@@ -238,6 +244,9 @@ impl PaneBackend for ChatPaneBackend {
     }
 
     fn handle_key(&mut self, code: KeyCode, mods: KeyModifiers) {
+        if self.speech.key(code) {
+            return;
+        }
         match code {
             KeyCode::Enter => {
                 self.submit();
@@ -257,6 +266,9 @@ impl PaneBackend for ChatPaneBackend {
     }
 
     fn tick(&mut self) {
+        if let Some(heard) = self.speech.poll() {
+            dictate(&mut self.input, &heard);
+        }
         // The same non-blocking poll `CoworkApp::pump` runs, folding the one-shot
         // TurnStatus into the sticky state the title shows. An errored turn comes
         // back `Completed` carrying `error: Some` (newt's partial-trajectory
@@ -271,7 +283,10 @@ impl PaneBackend for ChatPaneBackend {
             TurnStatus::Completed(outcome) => {
                 self.status = match outcome.error {
                     Some(why) => TurnState::Failed(why),
-                    None => TurnState::Completed,
+                    None => {
+                        self.speech.reply(self.driver.transcript());
+                        TurnState::Completed
+                    }
                 }
             }
             TurnStatus::Failed(why) => self.status = TurnState::Failed(why),

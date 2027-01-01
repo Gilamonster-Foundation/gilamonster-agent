@@ -1645,6 +1645,7 @@ fn run_cowork(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
                                 }
                                 CoworkKey::Backspace => app.backspace(),
                                 CoworkKey::Char(c) => app.push_char(c),
+                                CoworkKey::Speech(code) => app.speech_key(code),
                                 // Focus actions the scaffold already supports; the
                                 // rest of the cockpit actions land in later phases.
                                 CoworkKey::Action(

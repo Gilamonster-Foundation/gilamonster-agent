@@ -29,8 +29,8 @@ const MODELS_HELP: &str = "https://github.com/Gilamonster-Foundation/agent-voice
 pub enum VoiceCmd {
     /// Speak text through the default output device.
     Say {
-        /// The text to speak.
-        text: String,
+        /// The text to speak. Without it, reads standard input.
+        text: Option<String>,
     },
     /// Record from the microphone and print what was said.
     Listen {
@@ -73,6 +73,10 @@ pub async fn run(cmd: VoiceCmd) -> Result<()> {
     let audio = AudioIOService::new(settings.audio).context("opening the audio system")?;
     match cmd {
         VoiceCmd::Say { text } => {
+            let text = match text {
+                Some(text) => text,
+                None => std::io::read_to_string(std::io::stdin())?,
+            };
             if text.trim().is_empty() {
                 bail!("nothing to say: the text is empty");
             }
@@ -91,7 +95,7 @@ pub async fn run(cmd: VoiceCmd) -> Result<()> {
             // microphone opens.
             let stt = TranscribeService::new(settings.stt).context("loading Whisper")?;
             let vad = VadService::new(settings.vad).context("loading voice detection")?;
-            eprintln!("Listening...");
+            eprintln!("{}", crate::speech::LISTENING);
             let recorded = match duration {
                 Some(seconds) => {
                     audio
