@@ -48,12 +48,17 @@ fn gilacap_global() -> GilacapCmd {
 /// The stdio [`McpServerEntry`] that serves capability `name` via
 /// `gilacap mcp <name>`. Pure in `g`/`name`, so the entry shape is unit-tested.
 fn entry_for_with(g: &GilacapCmd, name: &str) -> McpServerEntry {
+    stdio_entry(name, g.program.clone(), g.argv(&["mcp", name]))
+}
+
+/// A stdio server that gila itself adds to a session.
+pub(crate) fn stdio_entry(name: &str, program: String, args: Vec<String>) -> McpServerEntry {
     McpServerEntry {
         name: name.to_string(),
         enabled: true,
         transport: TransportKind::Stdio,
-        command: Some(g.program.clone()),
-        args: g.argv(&["mcp", name]),
+        command: Some(program),
+        args,
         env: Default::default(),
         url: None,
         headers: Default::default(),
