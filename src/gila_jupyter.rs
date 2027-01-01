@@ -2137,10 +2137,16 @@ impl StartupGuard {
     }
 
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-        self.child
+        let child = self
+            .child
             .as_mut()
-            .expect("child always present until disarmed")
-            .try_wait()
+            .expect("child always present until disarmed");
+        // The job's own `try_wait` uses up one of its messages, and its `wait`
+        // blocks until there is one. Enough polls would leave `rollback`
+        // waiting forever, so ask the process itself.
+        #[cfg(windows)]
+        let child = child.inner_mut();
+        child.try_wait()
     }
 
     pub fn into_child(mut self) -> OwnedChild {
@@ -3610,6 +3616,34 @@ mod startup_guard_tests {
             "fixture should exit by forced termination"
         );
         assert!(child.try_wait().expect("check reaped child").is_some());
+    }
+
+    /// A start polls many times before it gives up on a server that has exited.
+    #[test]
+    fn rollback_ends_however_often_the_child_was_polled() {
+        let tmp = TempDir::new().expect("temp dir");
+        // Without its role, the fixture returns at once.
+        let command = fixture_command(
+            "startup_guard_tests::long_lived_fixture",
+            "exits",
+            &tmp.path().join("unused"),
+        );
+        let mut guard = StartupGuard::spawn(command).expect("spawn guarded child");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while guard.try_wait().expect("poll child").is_none() {
+            assert!(Instant::now() < deadline, "fixture did not exit");
+            thread::sleep(Duration::from_millis(10));
+        }
+        for _ in 0..20 {
+            assert!(guard.try_wait().expect("poll exited child").is_some());
+        }
+
+        let (done, rolled_back) = std::sync::mpsc::channel();
+        thread::spawn(move || done.send(guard.rollback()));
+        rolled_back
+            .recv_timeout(Duration::from_secs(30))
+            .expect("rollback must end")
+            .expect("rollback an exited child");
     }
 
     #[test]
