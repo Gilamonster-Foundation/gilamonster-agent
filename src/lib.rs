@@ -68,11 +68,14 @@ pub mod gila_update;
 pub mod gila_version;
 pub mod gila_worktree;
 pub mod gila_wsl;
+pub mod helper_server;
+pub mod helpers;
 pub mod hotseat;
 pub mod keys;
 pub mod launch;
 pub mod layout;
 pub mod manifest;
+pub mod mcp_server;
 pub mod pane_backend;
 pub mod pty;
 #[cfg(feature = "python-bridge")]
@@ -387,6 +390,24 @@ pub enum Command {
         #[command(subcommand)]
         action: gila_jupyter::JupyterCmd,
     },
+    /// Serve the helper tools to the model. gila starts this itself.
+    #[command(hide = true)]
+    HelperServer {
+        /// The operator's newt configuration, for the helpers.
+        #[arg(long, value_name = "FILE")]
+        config: Option<PathBuf>,
+        /// newt's own folder, when it isn't the default.
+        #[arg(long, value_name = "DIR")]
+        config_dir: Option<PathBuf>,
+        /// The folder the session works in.
+        workspace: PathBuf,
+    },
+    /// Run one helper to its end. `helper-server` starts this itself.
+    #[command(hide = true)]
+    HelperRun {
+        /// The helper's folder.
+        dir: PathBuf,
+    },
     /// Shell-delegate fallback: any subcommand gilamonster-agent has not yet
     /// ported from gilabot (Python). clap's `external_subcommand` catch-all
     /// captures the unrecognized subcommand name + its args and hands them to
@@ -590,6 +611,23 @@ pub fn report_notice(notice: newt_core::tty::Notice<'static>) {
 /// one call site shape every gila surface uses.
 pub fn resolve_config() -> anyhow::Result<newt_core::Config> {
     Ok(newt_core::Config::resolve(&mut report_notice)?)
+}
+
+/// Where gila keeps its files: `GILA_HOME`, or `.gila` in the home directory.
+///
+/// # Errors
+/// When `GILA_HOME` is empty, or there is no home directory.
+pub fn gila_home() -> anyhow::Result<PathBuf> {
+    use anyhow::Context;
+    match std::env::var_os("GILA_HOME") {
+        Some(value) if value.is_empty() => anyhow::bail!("GILA_HOME must not be empty"),
+        Some(value) => Ok(PathBuf::from(value)),
+        None => Ok(std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map(PathBuf::from)
+            .context("failed to determine the home directory")?
+            .join(".gila")),
+    }
 }
 
 /// Render the line announcing where the inherited operator identity lives.

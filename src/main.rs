@@ -22,11 +22,12 @@ use gilamonster_agent::fleet::{render_fleet_frame, FleetModel, Step};
 use gilamonster_agent::follow::{
     config_from_backend, drive_comment, follow_tick, FollowTick, ObservationChannel, TypescriptTail,
 };
+use gilamonster_agent::helpers::Helpers;
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
 use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
-    capabilities, code_path, follow_no_target_report, follow_target, launch, matrix_report, solve,
-    CapabilitiesCmd, Cli, Command,
+    capabilities, code_path, follow_no_target_report, follow_target, helper_server, helpers,
+    launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli, Command,
 };
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
@@ -569,6 +570,18 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // Jupyter notebook tooling — compiled out unless `--features jupyter`.
         #[cfg(feature = "jupyter")]
         Command::Jupyter { action } => run_jupyter(action).await,
+        Command::HelperServer {
+            config,
+            config_dir,
+            workspace,
+        } => {
+            let mut helpers = helpers::find_newt().and_then(|newt| {
+                let root = gilamonster_agent::gila_home()?.join("helpers");
+                Helpers::new(&root, &workspace, newt, config, config_dir)
+            });
+            mcp_server::serve(&mut helpers, io::stdin().lock(), io::stdout().lock())
+        }
+        Command::HelperRun { dir } => helpers::supervise(&dir),
         Command::External(args) => run_delegate(&args),
     }
 }
@@ -1584,15 +1597,43 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
 /// config write + TUI launch are the by-design-uncovered surface (real tty +
 /// filesystem), mirroring `run_hotseat` / `run_cowork`.
 fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
-    let entries = capabilities::agent_mcp_entries();
-    if entries.is_empty() {
-        return newt_tui::run_code(code_path(&path), false, None, None, None, None);
-    }
+    let mut entries = capabilities::agent_mcp_entries();
     let mounted = entries.len();
+    let workspace = match &path {
+        Some(path) => path.clone(),
+        None => std::env::current_dir()?,
+    };
+    let helpers = helpers::check(&workspace);
+    if let Err(reason) = &helpers {
+        eprintln!("→ gila: no helper agents in this session: {reason:#}");
+        if entries.is_empty() {
+            return newt_tui::run_code(code_path(&path), false, None, None, None, None);
+        }
+    }
     let base = gilamonster_agent::resolve_config()?;
-    let composed = capabilities::compose_agent_mcp(base, entries);
-    let session = SessionConfig::write(&composed, operator_cards_dir().as_deref())?;
+    let cards = operator_cards_dir();
+    // Helpers run on the operator's config, without the tools added here. Both
+    // places are arguments, because newt strips its own settings from the
+    // environment of the servers it starts.
+    let for_helpers = match helpers {
+        Ok(()) => Some(SessionConfig::write(&base, cards.as_deref())?),
+        Err(_) => None,
+    };
+    if let Some(config) = &for_helpers {
+        let config_dir = std::env::var_os(newt_core::config::NEWT_CONFIG_DIR_ENV)
+            .filter(|dir| !dir.is_empty())
+            .map(std::path::PathBuf::from);
+        entries.push(helper_server::mcp_entry(
+            &workspace,
+            &config.path(),
+            config_dir.as_deref(),
+        )?);
+    }
+    let config = capabilities::compose_agent_mcp(base, entries);
+    let session = SessionConfig::write(&config, cards.as_deref())?;
     std::env::set_var("NEWT_CONFIG", session.path());
-    eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
+    if mounted > 0 {
+        eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
+    }
     newt_tui::run_code(code_path(&path), false, None, None, None, None)
 }
