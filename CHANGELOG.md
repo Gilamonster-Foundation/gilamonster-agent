@@ -48,6 +48,8 @@ v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gil
   rejects, so protection stays off there.**
 - `gila code` and `gila hotseat` show gila's name, version and logo in the header.
   It said "Newt" with newt's version, and release packages had newt's logo.
+- Scrolling back in `gila code` and `gila hotseat` shows the session's history.
+  The header appeared in the middle of older output.
 - What a turn prints stays in its pane in `gila cowork` and `gila cockpit`
   (#117).
 - Model cards in your newt settings apply in gila sessions (#120).

@@ -86,8 +86,7 @@ fn hotseat(home: &std::path::Path) -> Session {
     }
 }
 
-#[test]
-fn the_command_gila_prints_turns_protection_on() {
+fn home() -> tempfile::TempDir {
     let home = tempfile::tempdir().unwrap();
     let skill = home.path().join(".newt/skills/triage");
     std::fs::create_dir_all(&skill).unwrap();
@@ -103,7 +102,36 @@ fn the_command_gila_prints_turns_protection_on() {
          endpoint = 'http://127.0.0.1:9'\nmodel = 'none'\nkind = 'openai'\n",
     )
     .unwrap();
+    home
+}
 
+/// Without newt's `live-spill` feature the wheel went to the terminal, whose
+/// scrollback showed the pinned header in the middle of older output.
+#[test]
+fn the_session_takes_the_mouse_wheel() {
+    let home = home();
+    let session = hotseat(home.path());
+    session.wait_for("INSERT", "");
+    let start = Instant::now();
+    while session
+        .screen
+        .lock()
+        .unwrap()
+        .screen()
+        .mouse_protocol_mode()
+        == vt100::MouseProtocolMode::None
+    {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "the terminal still has the mouse"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn the_command_gila_prints_turns_protection_on() {
+    let home = home();
     let notice = gilamonster_agent::hotseat::hotseat_notice("triage");
     let (_, command) = notice.split_once("`/").expect("the notice has a command");
     let command = format!("/{}", command.split_once('`').unwrap().0);

@@ -66,7 +66,9 @@ required-features = ["jupyter-test-fixture"]
 # `mesh` adds `/dock server`, `client`, `view` and `send` to `gila code` (#108).
 # `rich-tui` is the only input line a remote prompt can wake. The plain one
 # leaves it waiting for a key press at the host.
-newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["mesh", "rich-tui"] }
+# `live-spill` lets the session scroll its own history. Without it the terminal
+# scrolls, and shows the pinned header in the middle of older output.
+newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["live-spill", "mesh", "rich-tui"] }
 # The cowork foundation (newt PR #310 / issue #308): the redaction-gated
 # `ShellObservation` seam, the non-blocking `TurnDriver` (submit_observation /
 # submit / poll / cancel), and `transcript_lines`. `gila follow` consumes these
