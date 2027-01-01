@@ -325,19 +325,31 @@ dashboard("Busiest", *[
     #[cfg(unix)]
     #[test]
     fn a_crash_is_an_error() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        let monty = dir.path().join("monty");
-        let run_as = |body: &str| {
-            std::fs::write(&monty, format!("#!/bin/sh\n{body}\n")).unwrap();
-            std::fs::set_permissions(&monty, std::fs::Permissions::from_mode(0o755)).unwrap();
-            let limits = Limits {
-                elapsed: Duration::from_millis(300),
-                ..Limits::default()
-            };
+        let run_as = |name: &str, body: &str, limits| {
+            let monty = dir.path().join(name);
+            // Another process writes the program. If this one did, a test that
+            // starts a program meanwhile could keep the file open for writing,
+            // and Linux won't run such a file.
+            let written = Command::new("/bin/sh")
+                .args([
+                    "-c",
+                    r#"printf '#!/bin/sh\n%s\n' "$1" >"$0" && chmod 755 "$0""#,
+                ])
+                .arg(&monty)
+                .arg(body)
+                .status()
+                .unwrap();
+            assert!(written.success());
             format!("{:#}", run(&monty, "", &[], limits).unwrap_err())
         };
-        assert!(run_as("kill -SEGV $$").contains("the script failed"));
-        assert!(run_as("exec sleep 30").contains("longer than 300ms"));
+        let error = run_as("crashes", "kill -SEGV $$", Limits::default());
+        assert!(error.contains("the script failed"), "{error}");
+        let limits = Limits {
+            elapsed: Duration::from_millis(300),
+            ..Limits::default()
+        };
+        let error = run_as("hangs", "exec sleep 30", limits);
+        assert!(error.contains("longer than 300ms"), "{error}");
     }
 }
