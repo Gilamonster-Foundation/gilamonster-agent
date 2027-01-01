@@ -66,6 +66,8 @@ pub mod gila_status;
 pub mod gila_todos;
 pub mod gila_update;
 pub mod gila_version;
+#[cfg(feature = "voice")]
+pub mod gila_voice;
 pub mod gila_worktree;
 pub mod gila_wsl;
 pub mod helper_server;
@@ -389,6 +391,14 @@ pub enum Command {
     Jupyter {
         #[command(subcommand)]
         action: gila_jupyter::JupyterCmd,
+    },
+    /// Speak, listen and list audio devices, all on this machine (compiled with
+    /// `--features voice`). Settings are in `voice.toml` under GILA_HOME
+    /// (default ~/.gila).
+    #[cfg(feature = "voice")]
+    Voice {
+        #[command(subcommand)]
+        cmd: gila_voice::VoiceCmd,
     },
     /// Serve the helper tools to the model. gila starts this itself.
     #[command(hide = true)]
