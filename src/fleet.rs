@@ -83,6 +83,7 @@ use ratatui::Frame;
 use newt_core::MemMessage;
 
 use crate::cowork::transcript_to_lines;
+use crate::docked::{Host, Link};
 use crate::helpers::{self, Session, State};
 
 /// The dim placeholder for a metric the producer cannot report — the visible
@@ -164,6 +165,11 @@ pub enum AgentState {
     Failed(String),
     /// Stopped before it was done.
     Stopped,
+    /// A session on another machine that is open. Whether it is working on
+    /// something isn't known.
+    Open,
+    /// A machine that doesn't answer, and when it last did.
+    Offline(String),
 }
 
 impl AgentState {
@@ -178,6 +184,8 @@ impl AgentState {
             Self::Blocked => "⏳",
             Self::Failed(_) => "✖",
             Self::Stopped => "■",
+            Self::Open => "○",
+            Self::Offline(_) => "✖",
         }
     }
 
@@ -192,6 +200,8 @@ impl AgentState {
             Self::Blocked => Color::Yellow,
             Self::Failed(_) => Color::Red,
             Self::Stopped => Color::DarkGray,
+            Self::Open => Color::Green,
+            Self::Offline(_) => Color::Yellow,
         }
     }
 
@@ -211,6 +221,8 @@ impl AgentState {
             Self::Blocked => "blocked".to_string(),
             Self::Failed(why) => format!("failed: {why}"),
             Self::Stopped => "stopped".to_string(),
+            Self::Open => "open".to_string(),
+            Self::Offline(seen) => format!("offline, {seen}"),
         }
     }
 }
@@ -300,6 +312,8 @@ pub struct AgentRow {
     pub transcript: Vec<MemMessage>,
     /// The folder of a helper agent. `None` for any other agent.
     pub helper: Option<PathBuf>,
+    /// The host and session of a docked session. `None` for any other agent.
+    pub docked: Option<(usize, String)>,
 }
 
 impl AgentRow {
@@ -325,7 +339,37 @@ impl AgentRow {
             locality: Locality::Local,
             transcript: Vec::new(),
             helper: None,
+            docked: None,
         }
+    }
+
+    /// The rows of a docked host: its open sessions, or the host itself when
+    /// there are none. What its agents spend and do isn't known.
+    fn docked(at: usize, host: &Host, now: u64) -> Vec<Self> {
+        let state = match &host.link {
+            Link::Connecting => AgentState::Pending,
+            Link::Online => AgentState::Open,
+            Link::Offline => AgentState::Offline(host.last_seen(now)),
+            Link::Refused(why) => AgentState::Failed(why.replace('\n', " ")),
+            Link::Revoked => AgentState::Failed("approval revoked".into()),
+        };
+        let row = |label: &str, model: &str, id: &str| Self {
+            locality: Locality::Mesh,
+            docked: Some((at, id.to_string())),
+            ..Self::local(label, model, state.clone(), None, None, None, None)
+        };
+        if host.sessions.is_empty() {
+            let model = match host.link {
+                Link::Online => "no open session",
+                _ => "",
+            };
+            return vec![row(&host.name, model, "")];
+        }
+        let sessions = host.sessions.iter().map(|session| {
+            let id: String = session.id.chars().take(16).collect();
+            row(&session.title, &id, &session.id).with_transcript(session.transcript.clone())
+        });
+        sessions.collect()
     }
 
     /// The row of a helper agent. Its token and tool counts aren't known.
@@ -350,6 +394,11 @@ impl AgentRow {
         }
     }
 
+    /// Whether its detail view starts at the newest output, as for anything live.
+    fn follows_the_end(&self) -> bool {
+        self.helper.is_some() || self.docked.is_some()
+    }
+
     /// Attach a transcript to this row (builder style), for the drill-in view.
     #[must_use]
     pub fn with_transcript(mut self, transcript: Vec<MemMessage>) -> Self {
@@ -360,7 +409,12 @@ impl AgentRow {
     /// The trailing metrics cell: `tokens · tools · (elapsed | idle)`, each
     /// honestly `—` when unknown, with a `[mesh]` badge for a remote peer.
     #[must_use]
+    ///
+    /// A docked machine that can't be read says why instead.
     pub fn metrics_text(&self) -> String {
+        if self.docked.is_some() && self.state != AgentState::Open {
+            return format!("{}  [{}]", self.state.label(), self.locality.badge());
+        }
         let mut parts = vec![fmt_tokens(self.tokens), fmt_tools(self.tool_count)];
         // A finished agent shows its elapsed; a running one shows idle (if known).
         if let Some(e) = self.elapsed {
@@ -506,18 +560,43 @@ impl FleetModel {
         }
     }
 
+    /// Add the docked hosts, one rail entry each.
+    #[must_use]
+    pub fn with_docked(mut self, hosts: &[Host], now: u64) -> Self {
+        for (at, host) in hosts.iter().enumerate() {
+            self.phases.push(Phase {
+                index: self.phases.len() + 1,
+                name: host.name.clone(),
+                agents: AgentRow::docked(at, host, now),
+            });
+        }
+        match hosts.len() {
+            0 => {}
+            1 => self.plan.description.push_str(" · 1 docked machine"),
+            n => {
+                let docked = format!(" · {n} docked machines");
+                self.plan.description.push_str(&docked);
+            }
+        }
+        self.clamp_agent_to_phase();
+        self
+    }
+
     /// Take the rows of `newer`, keeping what the operator is looking at. When
     /// the selected helper is gone, a detail view of it closes.
     pub fn update(&mut self, newer: Self) {
-        let selected = self.selected_agent().and_then(|agent| agent.helper.clone());
+        let selected = self
+            .selected_agent()
+            .filter(|agent| agent.follows_the_end())
+            .map(|agent| (agent.helper.clone(), agent.docked.clone()));
         self.plan = newer.plan;
         self.phases = newer.phases;
-        let place = selected.and_then(|helper| {
+        let place = selected.and_then(|(helper, docked)| {
             self.phases.iter().enumerate().find_map(|(phase, p)| {
                 let agent = p
                     .agents
                     .iter()
-                    .position(|agent| agent.helper.as_ref() == Some(&helper))?;
+                    .position(|agent| agent.helper == helper && agent.docked == docked)?;
                 Some((phase, agent))
             })
         });
@@ -678,9 +757,7 @@ impl FleetModel {
 
     /// Scroll the drill-in transcript by `delta` rows (clamped at the top).
     pub fn scroll_detail(&mut self, delta: i32) {
-        let from_end = self
-            .selected_agent()
-            .is_some_and(|agent| agent.helper.is_some());
+        let from_end = self.selected_agent().is_some_and(AgentRow::follows_the_end);
         let delta = if from_end { -delta } else { delta };
         self.detail_scroll = (self.detail_scroll as i32 + delta).max(0) as u16;
     }
@@ -1103,9 +1180,10 @@ pub fn detail_lines(model: &FleetModel, width: usize) -> Vec<Line<'static>> {
         Line::from(""),
     ];
     if agent.transcript.is_empty() {
-        let text = match agent.helper {
-            Some(_) => "— it hasn't printed anything —",
-            None => "— no transcript yet (live drill-in lands in Phase 3) —",
+        let text = match (&agent.helper, &agent.docked) {
+            (Some(_), _) => "— it hasn't printed anything —",
+            (_, Some(_)) => "— nothing to read —",
+            _ => "— no transcript yet (live drill-in lands in Phase 3) —",
         };
         lines.push(Line::from(Span::styled(
             text,
@@ -1204,12 +1282,12 @@ pub fn render_fleet_frame(model: &FleetModel, frame: &mut Frame) {
             None => " detail ".to_string(),
         };
         let lines = detail_lines(model, inner_w);
-        let scroll = match model.open_helper() {
-            Some(_) => u16::try_from(lines.len())
+        let scroll = match model.selected_agent() {
+            Some(agent) if agent.follows_the_end() => u16::try_from(lines.len())
                 .unwrap_or(u16::MAX)
                 .saturating_sub(layout.panel.height.saturating_sub(2))
                 .saturating_sub(model.detail_scroll()),
-            None => model.detail_scroll(),
+            _ => model.detail_scroll(),
         };
         let detail = Paragraph::new(Text::from(lines)).scroll((scroll, 0)).block(
             Block::default()
@@ -1341,6 +1419,7 @@ mod tests {
             locality: Locality::Mesh,
             transcript: Vec::new(),
             helper: None,
+            docked: None,
         };
         let text = row.metrics_text();
         // Two dim dashes (tokens, tools) and the mesh badge — never a fake 0.
@@ -1935,5 +2014,45 @@ mod tests {
             !shown.contains("line 49.") && shown.contains("line 3"),
             "{shown}"
         );
+    }
+
+    #[test]
+    fn docked_machines_are_listed_and_a_lost_one_says_when_it_was_seen() {
+        let session = |id: &str| crate::docked::Shared {
+            id: id.into(),
+            title: format!("title {id}"),
+            transcript: vec![MemMessage::assistant(format!("said {id}"))],
+        };
+        let host = |name: &str, link, sessions: Vec<_>| Host {
+            name: name.into(),
+            may_prompt: false,
+            link,
+            seen: Some(100),
+            sessions,
+            note: None,
+        };
+        let hosts = [
+            host("desk", Link::Online, vec![session("a"), session("b")]),
+            host("shed", Link::Offline, Vec::new()),
+        ];
+        let model = || FleetModel::helpers(&[], 190).with_docked(&hosts, 190);
+        let mut fleet = model();
+        assert_eq!(fleet.phases()[0].agents[1].state, AgentState::Open);
+        let lost = &fleet.phases()[1].agents[0];
+        assert_eq!(lost.metrics_text(), "offline, last seen 1m 30s ago  [mesh]");
+        let open = fleet.phases()[0].agents[1].metrics_text();
+        assert!(open.contains(NA), "its work isn't known: {open}");
+
+        // The selected session stays selected, and opens with what was said.
+        fleet.apply_key(key(KeyCode::Down));
+        fleet.update(model());
+        fleet.apply_key(key(KeyCode::Enter));
+        let shown: String = detail_lines(&fleet, 80)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(shown.contains("said b"), "{shown}");
+        fleet.apply_key(key(KeyCode::Char('x')));
+        assert_eq!(fleet.apply_key(key(KeyCode::Char('y'))), Step::Continue);
     }
 }
