@@ -411,6 +411,12 @@ mod windows_private {
     pub fn enforce_private_handle(file: &File, is_directory: bool) -> io::Result<()> {
         reject_reparse_or_wrong_type(file, is_directory)?;
         let user = current_user_sid()?;
+        // Leave an object that is already private untouched. Windows passes a
+        // directory's ACL on to its children, which can undo the owner of a file
+        // another start is securing in it at that moment (#116).
+        if verify_private_acl(file, user.sid, is_directory).is_ok() {
+            return Ok(());
+        }
         // Never mutate a foreign-owned object. Current owners have implicit
         // WRITE_DAC and may safely tighten their own inherited/permissive DACL.
         verify_current_user_owner(file, user.sid, user.owner_sid)?;
@@ -2946,6 +2952,35 @@ mod durable_log_tests {
         ));
         assert_private(&runtime_file, false);
         artifacts.cleanup_all().expect("artifact cleanup");
+    }
+
+    /// Regression for #116: each start secured the shared directories again, and
+    /// Windows passes a directory's ACL on to its children. That could undo the
+    /// owner of a file another start was securing at that moment. The handle here
+    /// can't change permissions, so any attempt to secure again fails.
+    #[test]
+    #[cfg(windows)]
+    fn windows_leaves_an_already_private_directory_untouched() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+
+        let tmp = TempDir::new().expect("temp dir");
+        let logs = tmp.path().join("logs");
+        let read_only = || {
+            fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(&logs)
+                .expect("open directory")
+        };
+
+        fs::create_dir(&logs).expect("create directory");
+        windows_private::enforce_private_handle(&read_only(), true)
+            .expect_err("control: securing a directory needs a handle that can change it");
+
+        ensure_private_directory(&logs, "logs").expect("secure directory");
+        windows_private::enforce_private_handle(&read_only(), true)
+            .expect("an already private directory needs no change");
     }
 
     #[test]
