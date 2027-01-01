@@ -79,6 +79,7 @@ pub mod python_bridge;
 pub mod scrybe;
 pub mod solve;
 pub mod solve_contract;
+pub mod turn_log;
 pub mod venv;
 
 /// The `gila` command-line surface. Parsed in `main`, re-exported here so the

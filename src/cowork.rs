@@ -74,9 +74,12 @@ use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
 
-use newt_core::agentic::{transcript_lines, TranscriptLine, TranscriptRole, TurnStatus};
+use newt_core::agentic::{
+    transcript_lines, TranscriptLine, TranscriptRole, TurnDriver, TurnDriverConfig, TurnStatus,
+};
 
 use crate::follow::ObservationChannel;
+use crate::turn_log::TurnLog;
 
 /// Placeholder text the bottom pane shows until the PTY shell lands in #10.
 pub const SHELL_PLACEHOLDER: &str = "shell pane (PTY lands in #10)";
@@ -387,6 +390,8 @@ pub struct CoworkApp {
     /// The shared shell-observation channel (owns the read-only-or-not
     /// [`TurnDriver`](newt_core::agentic::TurnDriver)). #10's PTY source feeds this same channel.
     channel: ObservationChannel,
+    /// What the latest turn printed, shown in the chat pane (#117).
+    log: TurnLog,
     /// Which pane has keyboard focus.
     focus: Focus,
     /// The chat pane's in-progress input line (what the human is typing).
@@ -432,12 +437,17 @@ impl TurnState {
 }
 
 impl CoworkApp {
-    /// Build the app around an [`ObservationChannel`]. Focus starts on the chat
-    /// pane (the only interactive pane in Tier B/1).
+    /// Build the app around a driver that starts from `transcript`. The chat
+    /// pane shows what its turns print (#117). Focus starts on the chat pane (the
+    /// only interactive pane in Tier B/1).
     #[must_use]
-    pub fn new(channel: ObservationChannel) -> Self {
+    pub fn new(mut config: TurnDriverConfig, transcript: Vec<newt_core::MemMessage>) -> Self {
+        let log = TurnLog::default();
+        config.host_output = Some(log.receiver());
+        let driver = TurnDriver::with_transcript(config, transcript);
         Self {
-            channel,
+            channel: ObservationChannel::new(driver),
+            log,
             focus: Focus::Chat,
             input: String::new(),
             status: TurnState::Idle,
@@ -500,11 +510,14 @@ impl CoworkApp {
     /// Returns whether a turn was actually started.
     pub fn submit_input(&mut self) -> bool {
         let text = self.input.trim();
-        if text.is_empty() {
+        if text.is_empty() || self.channel.driver().is_running() {
             return false;
         }
+        self.log.clear();
         match self.channel.driver().submit(text.to_string()) {
             Ok(()) => {
+                self.log
+                    .starts_after(self.channel.driver().transcript().len());
                 self.input.clear();
                 self.status = TurnState::Running;
                 true
@@ -552,12 +565,11 @@ impl CoworkApp {
         &mut self.channel
     }
 
-    /// The chat transcript rendered to ratatui lines for a `width`-column pane.
-    /// Convenience over [`transcript_to_lines`] that reaches the driver's
-    /// transcript for the live loop.
+    /// The chat transcript, with the latest turn's activity, rendered for a
+    /// `width`-column pane.
     #[must_use]
     pub fn chat_lines(&mut self, width: usize) -> Vec<Line<'static>> {
-        transcript_to_lines(self.channel.driver().transcript(), width)
+        self.log.render(self.channel.driver().transcript(), width)
     }
 
     /// Install the hosted shell's freshly-rendered grid lines for the next frame.
@@ -652,7 +664,10 @@ pub fn render_frame(app: &mut CoworkApp, frame: &mut Frame) {
     // Top: the agent chat transcript, rendered from newt's renderer-agnostic
     // transcript data. Inner width = pane width minus the two border columns.
     let chat_inner = layout.chat.width.saturating_sub(2).max(1) as usize;
-    let chat_lines = app.chat_lines(chat_inner);
+    let mut chat_lines = app.chat_lines(chat_inner);
+    // Keep the newest lines in view.
+    let room = layout.chat.height.saturating_sub(2) as usize;
+    chat_lines.drain(..chat_lines.len().saturating_sub(room));
     let chat = Paragraph::new(Text::from(chat_lines)).block(
         Block::default()
             .borders(Borders::ALL)
@@ -747,7 +762,6 @@ pub fn setup_terminal() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use newt_core::agentic::{TurnDriver, TurnDriverConfig};
     use newt_core::{BackendKind, MemMessage};
     use std::cell::Cell;
     use std::rc::Rc;
@@ -946,12 +960,10 @@ mod tests {
         assert_eq!(to_key_combo(XKeyCode::Insert, KeyModifiers::NONE), None);
     }
 
-    fn test_channel() -> ObservationChannel {
+    fn test_config() -> TurnDriverConfig {
         // A driver pointed at a dead port — we never start a turn in the pure
         // tests, so the endpoint is never dialed.
-        let cfg =
-            TurnDriverConfig::new("http://127.0.0.1:1", "test-model", BackendKind::Ollama, ".");
-        ObservationChannel::new(TurnDriver::new(cfg))
+        TurnDriverConfig::new("http://127.0.0.1:1", "test-model", BackendKind::Ollama, ".")
     }
 
     #[test]
@@ -982,7 +994,7 @@ mod tests {
     }
 
     fn app() -> CoworkApp {
-        CoworkApp::new(test_channel())
+        CoworkApp::new(test_config(), Vec::new())
     }
 
     // --- split_panes geometry ----------------------------------------------
@@ -1166,7 +1178,7 @@ mod tests {
             .await;
 
         let cfg = TurnDriverConfig::new(server.uri(), "test-model", BackendKind::Ollama, ".");
-        let mut a = CoworkApp::new(ObservationChannel::new(TurnDriver::new(cfg)));
+        let mut a = CoworkApp::new(cfg, Vec::new());
 
         a.push_char('h');
         a.push_char('i');
@@ -1198,6 +1210,77 @@ mod tests {
         assert_eq!(a.pump(), TurnState::Completed);
     }
 
+    /// #117: a turn that uses a tool shows it in the chat pane, and prints
+    /// nothing. The turn runs in a child process, so its real output streams can
+    /// be read back.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_turns_activity_reaches_the_pane_and_not_the_terminal() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        const CHILD: &str = "GILA_TEST_COWORK_TURN";
+        if std::env::var_os(CHILD).is_none() {
+            let child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "cowork::tests::a_turns_activity_reaches_the_pane_and_not_the_terminal",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            let printed = [child.stdout, child.stderr].concat();
+            let printed = String::from_utf8_lossy(&printed);
+            assert!(child.status.success(), "{printed}");
+            assert!(printed.contains("1 passed"), "{printed}");
+            assert!(!printed.contains("list_dir"), "{printed}");
+            return;
+        }
+
+        let server = MockServer::start().await;
+        let reply = |message: serde_json::Value| {
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({ "message": message }))
+        };
+        Mock::given(method("POST"))
+            .and(path("/api/chat"))
+            .respond_with(reply(serde_json::json!({
+                "content": "",
+                "tool_calls": [{"function": {"name": "list_dir", "arguments": {"path": "."}}}]
+            })))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/chat"))
+            .respond_with(reply(serde_json::json!({ "content": "all listed" })))
+            .mount(&server)
+            .await;
+
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = TurnDriverConfig::new(
+            server.uri(),
+            "test-model",
+            BackendKind::Ollama,
+            dir.path().display().to_string(),
+        );
+        let mut a = CoworkApp::new(cfg, Vec::new());
+        "what is here".chars().for_each(|c| a.push_char(c));
+        assert!(a.submit_input());
+        for _ in 0..2000 {
+            if a.pump() != TurnState::Running {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert_eq!(a.status(), &TurnState::Completed);
+
+        let shown: Vec<String> = a.chat_lines(80).iter().map(ToString::to_string).collect();
+        let at = |text: &str| shown.iter().position(|line| line.contains(text));
+        assert!(at("what is here").is_some(), "{shown:#?}");
+        assert!(at("what is here") < at("list_dir"), "{shown:#?}");
+        assert!(at("list_dir") < at("all listed"), "{shown:#?}");
+    }
+
     /// The failure transition: a backend that 500s makes the turn fail, and
     /// `pump` folds that into a sticky `Failed` state (with the reason) without
     /// blocking. Uses a mock 500 rather than a dead port so it fails fast and
@@ -1220,7 +1303,7 @@ mod tests {
             .await;
 
         let cfg = TurnDriverConfig::new(server.uri(), "test-model", BackendKind::Ollama, ".");
-        let mut a = CoworkApp::new(ObservationChannel::new(TurnDriver::new(cfg)));
+        let mut a = CoworkApp::new(cfg, Vec::new());
 
         a.push_char('x');
         assert!(a.submit_input());

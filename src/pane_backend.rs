@@ -33,8 +33,9 @@ use ratatui::text::{Line, Span};
 use newt_core::agentic::{TurnDriver, TurnStatus};
 
 use crate::authority::{self, PaneKind};
-use crate::cowork::{transcript_to_lines, TurnState};
+use crate::cowork::TurnState;
 use crate::pty::{encode_key, pty_size_for, screen_to_lines, PtyShell, PtyWriter, SharedScreen};
+use crate::turn_log::TurnLog;
 
 /// The live resource behind one cockpit pane.
 ///
@@ -121,6 +122,8 @@ pub struct ChatPaneBackend {
     /// regression test that a pane's authority is exactly its kind's.
     caveats: newt_core::Caveats,
     driver: TurnDriver,
+    /// What the latest turn printed, shown in the pane (#117).
+    log: TurnLog,
     input: String,
     status: TurnState,
 }
@@ -142,6 +145,8 @@ impl ChatPaneBackend {
         // never an authority grant. `driver_config` has already stamped the clamp.
         config.api_key = profile.api_key.clone();
         let caveats = config.caveats.clone();
+        let log = TurnLog::default();
+        config.host_output = Some(log.receiver());
         Self {
             kind,
             caveats,
@@ -149,6 +154,7 @@ impl ChatPaneBackend {
                 config,
                 vec![newt_core::MemMessage::system(COCKPIT_SYSTEM_PROMPT)],
             ),
+            log,
             input: String::new(),
             status: TurnState::Idle,
         }
@@ -189,11 +195,13 @@ impl ChatPaneBackend {
     /// human can resubmit. Mirrors `CoworkApp::submit_input`.
     pub fn submit(&mut self) -> bool {
         let text = self.input.trim();
-        if text.is_empty() {
+        if text.is_empty() || self.driver.is_running() {
             return false;
         }
+        self.log.clear();
         match self.driver.submit(text.to_string()) {
             Ok(()) => {
+                self.log.starts_after(self.driver.transcript().len());
                 self.input.clear();
                 self.status = TurnState::Running;
                 true
@@ -215,7 +223,7 @@ impl PaneBackend for ChatPaneBackend {
 
     fn render_lines(&mut self, width: u16, height: u16) -> Vec<Line<'static>> {
         let width = width.max(1) as usize;
-        let mut lines = transcript_to_lines(self.driver.transcript(), width);
+        let mut lines = self.log.render(self.driver.transcript(), width);
         // Keep the tail visible: the pane is a scroller, and the newest turn is
         // what the operator is watching. One row is reserved for the prompt.
         let room = (height.max(1) as usize).saturating_sub(1);

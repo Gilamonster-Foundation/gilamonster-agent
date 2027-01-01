@@ -44,6 +44,8 @@ newt-skills      = { path = "../newt-agent/newt-skills" }
 newt-mcp-client  = { path = "../newt-agent/newt-mcp-client" }
 newt-tuner       = { path = "../newt-agent/crates/newt-tuner" }
 plugins-protocol = { path = "../newt-agent/plugins-protocol" }
+newt-policy      = { path = "../newt-agent/newt-policy" }
+newt-mcp-config  = { path = "../newt-agent/newt-mcp-config" }
 
 # --- gila-parity Phase 2: pyo3 interpreter pin --------------------------------
 # The in-process Python bridge (src/python_bridge.rs) embeds a Python
