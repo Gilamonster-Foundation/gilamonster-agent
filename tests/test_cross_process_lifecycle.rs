@@ -1644,6 +1644,20 @@ fn registry_lock_wait_is_bounded_by_the_configured_timeout() {
     );
 }
 
+/// Another stop can take the server down between this one's probe and its
+/// shutdown request. The request then fails while the port is still closing.
+#[test]
+fn a_stop_that_loses_its_connection_waits_for_the_server_to_go() {
+    let harness = Harness::new();
+    let mut started = start_concurrently(&harness, 1);
+    let handle = started.entries[0].0;
+    fs::write(harness.mode_path(), "shutdown-dropped").unwrap();
+    let stop = harness.run(&["jupyter", "stop", &handle.to_string()]);
+    assert!(stop.status.success(), "{}", stderr(&stop));
+    assert!(!harness.registry().servers.contains_key(&handle));
+    started.mark_stopped(handle);
+}
+
 #[test]
 fn concurrent_starts_have_unique_handles_and_duplicate_stops_are_idempotent() {
     let harness = Harness::new();

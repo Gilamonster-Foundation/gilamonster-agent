@@ -411,6 +411,12 @@ mod windows_private {
     pub fn enforce_private_handle(file: &File, is_directory: bool) -> io::Result<()> {
         reject_reparse_or_wrong_type(file, is_directory)?;
         let user = current_user_sid()?;
+        // Leave an object that is already private untouched. Windows passes a
+        // directory's ACL on to its children, which can undo the owner of a file
+        // another start is securing in it at that moment (#116).
+        if verify_private_acl(file, user.sid, is_directory).is_ok() {
+            return Ok(());
+        }
         // Never mutate a foreign-owned object. Current owners have implicit
         // WRITE_DAC and may safely tighten their own inherited/permissive DACL.
         verify_current_user_owner(file, user.sid, user.owner_sid)?;
@@ -2131,10 +2137,16 @@ impl StartupGuard {
     }
 
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-        self.child
+        let child = self
+            .child
             .as_mut()
-            .expect("child always present until disarmed")
-            .try_wait()
+            .expect("child always present until disarmed");
+        // The job's own `try_wait` uses up one of its messages, and its `wait`
+        // blocks until there is one. Enough polls would leave `rollback`
+        // waiting forever, so ask the process itself.
+        #[cfg(windows)]
+        let child = child.inner_mut();
+        child.try_wait()
     }
 
     pub fn into_child(mut self) -> OwnedChild {
@@ -2948,6 +2960,35 @@ mod durable_log_tests {
         artifacts.cleanup_all().expect("artifact cleanup");
     }
 
+    /// Regression for #116: each start secured the shared directories again, and
+    /// Windows passes a directory's ACL on to its children. That could undo the
+    /// owner of a file another start was securing at that moment. The handle here
+    /// can't change permissions, so any attempt to secure again fails.
+    #[test]
+    #[cfg(windows)]
+    fn windows_leaves_an_already_private_directory_untouched() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+
+        let tmp = TempDir::new().expect("temp dir");
+        let logs = tmp.path().join("logs");
+        let read_only = || {
+            fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(&logs)
+                .expect("open directory")
+        };
+
+        fs::create_dir(&logs).expect("create directory");
+        windows_private::enforce_private_handle(&read_only(), true)
+            .expect_err("control: securing a directory needs a handle that can change it");
+
+        ensure_private_directory(&logs, "logs").expect("secure directory");
+        windows_private::enforce_private_handle(&read_only(), true)
+            .expect("an already private directory needs no change");
+    }
+
     #[test]
     #[cfg(windows)]
     fn windows_file_identity_rejects_replacement_and_reparse_points() {
@@ -3575,6 +3616,34 @@ mod startup_guard_tests {
             "fixture should exit by forced termination"
         );
         assert!(child.try_wait().expect("check reaped child").is_some());
+    }
+
+    /// A start polls many times before it gives up on a server that has exited.
+    #[test]
+    fn rollback_ends_however_often_the_child_was_polled() {
+        let tmp = TempDir::new().expect("temp dir");
+        // Without its role, the fixture returns at once.
+        let command = fixture_command(
+            "startup_guard_tests::long_lived_fixture",
+            "exits",
+            &tmp.path().join("unused"),
+        );
+        let mut guard = StartupGuard::spawn(command).expect("spawn guarded child");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while guard.try_wait().expect("poll child").is_none() {
+            assert!(Instant::now() < deadline, "fixture did not exit");
+            thread::sleep(Duration::from_millis(10));
+        }
+        for _ in 0..20 {
+            assert!(guard.try_wait().expect("poll exited child").is_some());
+        }
+
+        let (done, rolled_back) = std::sync::mpsc::channel();
+        thread::spawn(move || done.send(guard.rollback()));
+        rolled_back
+            .recv_timeout(Duration::from_secs(30))
+            .expect("rollback must end")
+            .expect("rollback an exited child");
     }
 
     #[test]
@@ -7230,9 +7299,12 @@ pub fn stop_server(handle_id: u64) -> Result<bool> {
     {
         Ok(response) => response,
         Err(error) => {
-            // A race with an independently stopped server is safe to clean only
-            // after a fresh, definite refusal check.
-            if matches!(listener_state(endpoint.socket_addr), ListenerState::Refused) {
+            // Another stop may have taken the server down, and its port can
+            // still be closing. Only a definite refusal makes cleanup safe.
+            if listener_becomes_refused(
+                endpoint.socket_addr,
+                LISTENER_CONNECT_TIMEOUT + DUPLICATE_STOP_RACE_TIMEOUT,
+            )? {
                 return cleanup_then_delete_registered_instance(&store, &record, false);
             }
             if error.is_timeout() {
