@@ -14,6 +14,7 @@
 use std::io;
 use std::time::Duration;
 
+use anyhow::Context;
 use clap::Parser;
 use gilamonster_agent::cowork::{
     render_frame, restore_terminal, setup_terminal, CoworkApp, TerminalGuard, COWORK_SYSTEM_PROMPT,
@@ -26,8 +27,8 @@ use gilamonster_agent::helpers::Helpers;
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
 use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
-    capabilities, code_path, follow_no_target_report, follow_target, helper_server, helpers,
-    launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli, Command,
+    capabilities, code_path, display, follow_no_target_report, follow_target, helper_server,
+    helpers, launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli, Command, DisplayCmd,
 };
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
@@ -160,9 +161,19 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         Command::Matrix { mock } => run_matrix(mock),
         Command::Monitor {
             display,
+            follow,
             replay,
             print,
-        } => run_monitor(display.as_deref(), replay, print),
+        } => run_monitor(display.as_deref(), follow, replay, print),
+        Command::Display { action } => run_display(action),
+        Command::DisplayServer { replay } => {
+            let mut displays = display::server::Displays {
+                store: display_store()?,
+                monty: display::script::find_monty(),
+                source: replay.map_or_else(display::server::Source::local, Into::into),
+            };
+            mcp_server::serve(&mut displays, io::stdin().lock(), io::stdout().lock())
+        }
         // Cockpit: the tmux-semantics multiplexer. This first slice renders the
         // tab/pane layout (composing cockpit.rs + layout.rs) and drives it with
         // the keys.rs prefix dispatcher; live per-pane drivers + the ambient
@@ -1163,25 +1174,102 @@ fn run_cockpit(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     loop_result
 }
 
+/// The displays kept under `GILA_HOME`.
+fn display_store() -> anyhow::Result<display::store::Store> {
+    display::store::Store::open(&gilamonster_agent::gila_home()?)
+}
+
+/// `gila display`.
+fn run_display(action: DisplayCmd) -> anyhow::Result<()> {
+    use display::server::{Displays, Source};
+    use display::store::By;
+
+    let store = display_store()?;
+    let show = |store, run: &dyn Fn(&mut Displays) -> anyhow::Result<serde_json::Value>| {
+        let shown = run(&mut Displays {
+            store,
+            monty: display::script::find_monty(),
+            source: Source::local(),
+        })?;
+        println!(
+            "{} {}",
+            shown["id"].as_str().unwrap_or_default(),
+            shown["title"]
+        );
+        anyhow::Ok(())
+    };
+    match action {
+        DisplayCmd::List => {
+            let on_screen = store.screen().unwrap_or_default();
+            for (id, cached) in store.list()? {
+                let mark = match (id == on_screen.id, on_screen.pinned) {
+                    (true, true) => " (on screen, pinned)",
+                    (true, false) => " (on screen)",
+                    _ => "",
+                };
+                println!("{id}  {}{mark}\n    {}", cached.title, cached.situation);
+            }
+            Ok(())
+        }
+        DisplayCmd::Show { id } => show(store, &|displays| displays.reuse(&id, By::Operator)),
+        DisplayCmd::Run { script, situation } => {
+            let script = std::fs::read_to_string(&script)
+                .with_context(|| format!("can't read {}", script.display()))?;
+            show(store, &|displays| {
+                displays.show(&script, &situation, By::Operator)
+            })
+        }
+        DisplayCmd::Back => {
+            let id = store.back()?;
+            show(store, &|displays| displays.reuse(&id, By::Operator))
+        }
+        DisplayCmd::Pin => store.pin(true),
+        DisplayCmd::Unpin => store.pin(false),
+        DisplayCmd::Script { id } => {
+            println!("{}", store.get(&id)?.script);
+            Ok(())
+        }
+        DisplayCmd::Rename { id, title } => store.rename(&id, &title),
+        DisplayCmd::Delete { id } => store.delete(&id),
+    }
+}
+
 /// Show a display full-screen, or print it once.
 fn run_monitor(
     file: Option<&std::path::Path>,
+    follow: bool,
     replay: bool,
     print: Option<(u16, u16)>,
 ) -> anyhow::Result<()> {
-    use anyhow::Context;
     use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
-    use gilamonster_agent::display::{data, render, Display, SUMMARY};
+    use display::{data, render, Display, SUMMARY};
     use ratatui::backend::CrosstermBackend;
     use ratatui::Terminal;
 
-    let display = match file {
+    let mut display = match file {
         Some(file) => std::fs::read_to_string(file)
             .map_err(anyhow::Error::from)
             .and_then(|text| Display::parse(&text))
             .with_context(|| format!("can't show {}", file.display()))?,
         None => Display::parse(SUMMARY)?,
     };
+    let store = if follow { Some(display_store()?) } else { None };
+    let mut shown = String::new();
+    // Until the agent shows something, and if what it showed can't be read, the
+    // last good display stays.
+    let mut update = |display: &mut Display| {
+        let Some(screen) = store.as_ref().and_then(display::store::Store::screen) else {
+            return;
+        };
+        if screen.json != shown {
+            if let Ok(next) = Display::parse(&screen.json) {
+                *display = next;
+            }
+            shown = screen.json;
+        }
+    };
+    update(&mut display);
+
     let mut local = (!replay).then(data::Local::default);
     let mut hosts = match &mut local {
         Some(local) => {
@@ -1207,11 +1295,12 @@ fn run_monitor(
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
     let mut sampled = std::time::Instant::now();
     let result: anyhow::Result<()> = (|| loop {
-        if let Some(local) = &mut local {
-            if sampled.elapsed() >= Duration::from_secs(1) {
-                sampled = std::time::Instant::now();
+        if sampled.elapsed() >= Duration::from_secs(1) {
+            sampled = std::time::Instant::now();
+            if let Some(local) = &mut local {
                 hosts[0].push(local.sample());
             }
+            update(&mut display);
         }
         terminal.draw(|frame| {
             let area = frame.area();
@@ -1608,6 +1697,10 @@ fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
         Some(path) => path.clone(),
         None => std::env::current_dir()?,
     };
+    match display::server::mcp_entry() {
+        Ok(entry) => entries.push(entry),
+        Err(reason) => eprintln!("→ gila: no display tools in this session: {reason:#}"),
+    }
     let helpers = helpers::check(&workspace);
     if let Err(reason) = &helpers {
         eprintln!("→ gila: no helper agents in this session: {reason:#}");

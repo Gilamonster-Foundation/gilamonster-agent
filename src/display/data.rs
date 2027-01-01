@@ -50,8 +50,10 @@ impl FromStr for Metric {
     type Err = ();
 
     fn from_str(name: &str) -> Result<Self, ()> {
-        let name = serde::de::value::StrDeserializer::<serde::de::value::Error>::new(name);
-        Self::deserialize(name).map_err(|_| ())
+        Self::ALL
+            .into_iter()
+            .find(|metric| metric.name() == name)
+            .ok_or(())
     }
 }
 
@@ -65,6 +67,40 @@ pub enum Unit {
 }
 
 impl Metric {
+    pub const ALL: [Self; 12] = [
+        Self::CpuPercent,
+        Self::CpuCelsius,
+        Self::MemoryPercent,
+        Self::MemoryUsed,
+        Self::MemoryTotal,
+        Self::DiskPercent,
+        Self::NetworkSent,
+        Self::NetworkReceived,
+        Self::GpuPercent,
+        Self::GpuMemoryPercent,
+        Self::GpuCelsius,
+        Self::ProcessCount,
+    ];
+
+    /// The name displays use.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::CpuPercent => "cpu.percent",
+            Self::CpuCelsius => "cpu.celsius",
+            Self::MemoryPercent => "memory.percent",
+            Self::MemoryUsed => "memory.used",
+            Self::MemoryTotal => "memory.total",
+            Self::DiskPercent => "disk.percent",
+            Self::NetworkSent => "network.sent",
+            Self::NetworkReceived => "network.received",
+            Self::GpuPercent => "gpu.percent",
+            Self::GpuMemoryPercent => "gpu.memory_percent",
+            Self::GpuCelsius => "gpu.celsius",
+            Self::ProcessCount => "processes.count",
+        }
+    }
+
     #[must_use]
     pub fn unit(self) -> Unit {
         match self {
@@ -358,8 +394,19 @@ fn read_system(system: &mut System, compare: bool, sample: &mut Sample) {
 /// Five made-up machines with fixed readings, for demonstrations and tests. The
 /// figures follow monitor-agent's reference replay.
 #[must_use]
-#[allow(clippy::cast_precision_loss)]
 pub fn replay() -> Vec<Host> {
+    made_up(false)
+}
+
+/// The same machines, with one program on `store` filling its disk and keeping
+/// its CPU busy.
+#[must_use]
+pub fn incident() -> Vec<Host> {
+    made_up(true)
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn made_up(incident: bool) -> Vec<Host> {
     const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
     // Name, CPU, memory, memory size, sent, received, disk, processes, GPU.
     #[rustfmt::skip]
@@ -383,7 +430,11 @@ pub fn replay() -> Vec<Host> {
                         59 => 0.0,
                         _ => (((tick * 7 + index * 3) % 11) as f64 - 5.0) / 4.0,
                     };
-                    let cpu = (cpu + wave).max(0.0);
+                    let fault = match incident && name == "store" {
+                        true => tick.min(45) as f64 / 45.0,
+                        false => 0.0,
+                    };
+                    let cpu = (cpu + wave).max(0.0) + 84.0 * fault;
                     let mut values = BTreeMap::from([
                         (Metric::CpuPercent, cpu),
                         (Metric::MemoryPercent, memory),
@@ -391,7 +442,7 @@ pub fn replay() -> Vec<Host> {
                         (Metric::MemoryUsed, total * GIB * memory / 100.0),
                         (Metric::NetworkSent, sent * (1.0 - wave / 20.0)),
                         (Metric::NetworkReceived, received * (1.0 + wave / 20.0)),
-                        (Metric::DiskPercent, disk),
+                        (Metric::DiskPercent, disk + 46.0 * fault),
                         (Metric::ProcessCount, count),
                     ]);
                     if gpu {
@@ -404,20 +455,24 @@ pub fn replay() -> Vec<Host> {
                     if index == 0 {
                         values.insert(Metric::CpuCelsius, 60.0);
                     }
+                    let writer = (fault > 0.0).then(|| Process {
+                        name: "log-writer".into(),
+                        cpu: Some(90.0 * fault),
+                        memory: Some(4.0),
+                    });
                     host.push(Sample {
                         // 13:25:29 to 13:26:28 UTC.
                         time: 48_329 + tick as u64,
                         values,
                         cores: (0..8).map(|core| cpu + f64::from(core) / 3.0).collect(),
                         processes: Some(
-                            names
-                                .iter()
-                                .enumerate()
-                                .map(|(i, name)| Process {
+                            writer
+                                .into_iter()
+                                .chain(names.iter().enumerate().map(|(i, name)| Process {
                                     name: (*name).into(),
                                     cpu: Some((2 - i.min(2)) as f64),
                                     memory: Some(0.3),
-                                })
+                                }))
                                 .collect(),
                         ),
                     });
@@ -431,6 +486,24 @@ pub fn replay() -> Vec<Host> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_incident_is_a_full_disk_on_one_host() {
+        let full = |host: &Host| host.value(Metric::DiskPercent) > Some(95.0);
+        let hosts = incident();
+        let failing: Vec<_> = hosts.iter().filter(|h| full(h)).map(|h| &h.name).collect();
+        assert_eq!(failing, ["store"]);
+        assert!(!replay().iter().any(full));
+    }
+
+    #[test]
+    fn a_metric_has_one_name_everywhere() {
+        for metric in Metric::ALL {
+            let parsed: Metric = serde_json::from_value(metric.name().into()).unwrap();
+            assert_eq!(parsed, metric);
+            assert!(super::super::script::GUIDE.contains(metric.name()));
+        }
+    }
 
     #[test]
     fn missing_and_zero_read_differently() {
