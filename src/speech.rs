@@ -301,6 +301,7 @@ fn speakable(markdown: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
     /// Speech where each `gila voice` command is a shell script instead.
