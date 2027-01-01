@@ -2934,6 +2934,54 @@ mod durable_log_tests {
         artifacts.cleanup_all().expect("artifact cleanup");
     }
 
+    /// Concurrent starts share the registry root and the log directory. A start
+    /// that rewrites the ACL of an already private directory makes Windows
+    /// propagate it to the children, including a log another start is securing
+    /// at that moment.
+    #[test]
+    #[cfg(windows)]
+    fn windows_concurrent_log_creation_keeps_every_log_private() {
+        const STARTS: usize = 8;
+        const LOGS_PER_START: usize = 50;
+
+        let tmp = TempDir::new().expect("temp dir");
+        let store = test_store(&tmp);
+        store.create_start_log().expect("create the directories");
+
+        let barrier = std::sync::Barrier::new(STARTS);
+        let failures: Vec<String> = thread::scope(|scope| {
+            let workers: Vec<_> = (0..STARTS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        barrier.wait();
+                        (0..LOGS_PER_START)
+                            .filter_map(|_| store.create_start_log().err())
+                            .map(|error| format!("{error:#}"))
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            workers
+                .into_iter()
+                .flat_map(|worker| worker.join().expect("log worker"))
+                .collect()
+        });
+        assert!(
+            failures.is_empty(),
+            "{} of {} log creations failed, first: {}",
+            failures.len(),
+            STARTS * LOGS_PER_START,
+            failures[0]
+        );
+
+        for entry in fs::read_dir(store.root.join("jupyter/logs")).expect("logs directory") {
+            let path = entry.expect("log entry").path();
+            let handle = windows_private::open_path_for_security(&path, false).expect("open log");
+            windows_private::validate_private_handle(&handle, false)
+                .unwrap_or_else(|error| panic!("private ACL {}: {error}", path.display()));
+        }
+    }
+
     #[test]
     #[cfg(windows)]
     fn windows_file_identity_rejects_replacement_and_reparse_points() {
