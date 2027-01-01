@@ -89,6 +89,7 @@ pub mod scrybe;
 pub mod session_config;
 pub mod solve;
 pub mod solve_contract;
+pub mod speech;
 pub mod turn_log;
 pub mod venv;
 

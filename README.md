@@ -56,6 +56,16 @@ The build needs CMake and a C++ compiler, and on Linux the ALSA headers
 `listen` need the [agent-voice models](https://github.com/Gilamonster-Foundation/agent-voice#models).
 Settings are in `~/.gila/voice.toml`.
 
+In the chat panes of `gila cowork` and `gila cockpit`:
+
+| Key | What it does |
+|---|---|
+| F8 | Listens until you stop talking, then adds what it heard to your draft. Enter sends it. F8 again cancels. |
+| F10 | Turns spoken replies on or off. They start off. |
+| Esc | Stops listening or speaking. |
+
+The microphone opens only when you press F8. `gila code` doesn't have these keys yet.
+
 ## Use
 
 ```bash

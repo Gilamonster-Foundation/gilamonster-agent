@@ -79,6 +79,7 @@ use newt_core::agentic::{
 };
 
 use crate::follow::ObservationChannel;
+use crate::speech::{dictate, Speech};
 use crate::turn_log::TurnLog;
 
 /// Placeholder text the bottom pane shows until the PTY shell lands in #10.
@@ -163,6 +164,9 @@ pub enum CoworkKey {
     Backspace,
     /// The chat pane owns the key: insert a char.
     Char(char),
+    /// The chat pane owns the key: dictate, or switch or interrupt spoken
+    /// replies (the loop passes it to [`CoworkApp::speech_key`]).
+    Speech(XKeyCode),
     /// Nothing to do (an unmapped key with chat focus).
     Ignore,
 }
@@ -252,6 +256,7 @@ fn forward(code: XKeyCode, mods: KeyModifiers, focus: Focus) -> CoworkKey {
             XKeyCode::Enter => CoworkKey::Submit,
             XKeyCode::Backspace => CoworkKey::Backspace,
             XKeyCode::Char(c) if !mods.contains(KeyModifiers::CONTROL) => CoworkKey::Char(c),
+            XKeyCode::F(8 | 10) | XKeyCode::Esc => CoworkKey::Speech(code),
             _ => CoworkKey::Ignore,
         },
     }
@@ -404,6 +409,7 @@ pub struct CoworkApp {
     /// from the PTY's vt100 screen. `None` until a shell is attached (#10) — then
     /// the placeholder shows, preserving the #9 scaffold behaviour.
     shell_lines: Option<Vec<Line<'static>>>,
+    speech: Speech,
 }
 
 /// A render-friendly snapshot of the turn driver's state for the status line.
@@ -453,7 +459,13 @@ impl CoworkApp {
             status: TurnState::Idle,
             should_quit: false,
             shell_lines: None,
+            speech: Speech::default(),
         }
+    }
+
+    /// Handle a [`CoworkKey::Speech`] key.
+    pub fn speech_key(&mut self, code: XKeyCode) {
+        self.speech.key(code);
     }
 
     /// The pane that currently has focus.
@@ -514,6 +526,7 @@ impl CoworkApp {
             return false;
         }
         self.log.clear();
+        self.speech.hush();
         match self.channel.driver().submit(text.to_string()) {
             Ok(()) => {
                 self.log
@@ -535,6 +548,9 @@ impl CoworkApp {
     /// reply to the transcript on completion — the next render picks it up.
     /// Returns the sticky state after the poll.
     pub fn pump(&mut self) -> TurnState {
+        if let Some(heard) = self.speech.poll() {
+            dictate(&mut self.input, &heard);
+        }
         match self.channel.driver().poll() {
             TurnStatus::Idle => {
                 // Don't clobber a just-finished status with Idle: only fall back
@@ -551,7 +567,10 @@ impl CoworkApp {
             TurnStatus::Completed(outcome) => {
                 self.status = match outcome.error {
                     Some(why) => TurnState::Failed(why),
-                    None => TurnState::Completed,
+                    None => {
+                        self.speech.reply(self.channel.driver().transcript());
+                        TurnState::Completed
+                    }
                 }
             }
             TurnStatus::Failed(why) => self.status = TurnState::Failed(why),
@@ -590,10 +609,12 @@ impl CoworkApp {
     /// The status / help line text.
     #[must_use]
     pub fn status_line(&self) -> String {
+        let speech = self.speech.status();
         format!(
-            "[{}] focus: {} | Ctrl-O swap focus | Enter send | Ctrl-Q quit",
+            "[{}] focus: {} | {}",
             self.status.label(),
-            self.focus.label()
+            self.focus.label(),
+            speech.unwrap_or_else(|| "Ctrl-O swap focus | Enter send | Ctrl-Q quit".to_string())
         )
     }
 }
