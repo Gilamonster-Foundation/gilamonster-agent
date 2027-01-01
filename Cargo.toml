@@ -104,8 +104,9 @@ tempfile = "3"
 # Ends a helper agent together with every program it started (#106), and the
 # Jupyter servers of the `jupyter` feature.
 process-wrap = { version = "=10.0.0", default-features = false, features = ["std", "process-group", "job-object"] }
-# Finds every process a helper started, to end them with it (#106).
-sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+# Finds every process a helper started, to end them with it (#106), and reads
+# this machine for displays (#110).
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
 # The rich-TUI surface lives HERE, not in newt: newt deliberately keeps its chat
 # a plain scroller (docs/decisions/plain_scroller_tui.md) and exposes transcript
 # render DATA only (newt_core::agentic::transcript_lines). gila is the rich-TUI
@@ -113,6 +114,11 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 # Pinned to the same versions newt-tui resolves (it pulls them transitively) so
 # the two halves agree on the crossterm backend types.
 ratatui = "0.29"
+# Graphs for monitoring displays (#110). newt already brings it in.
+newtui = "0.2.1"
+# Names the field that is wrong in a display file.
+serde_path_to_error = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 crossterm = "0.28"
 # --- PTY-hosted shell pane (#10, Tier B part 2) -------------------------------
 # There is no pseudo-terminal in std and crossterm/ratatui only own the *host*
