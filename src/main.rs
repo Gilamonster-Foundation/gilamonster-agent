@@ -568,8 +568,14 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // from day one (Phase 1 of the parity plan). Commands graduate out of
         // this arm as they gain their own `Command` variant.
         // Jupyter notebook tooling — compiled out unless `--features jupyter`.
+        Command::Dock { cmd } => match gilamonster_agent::gila_dock::run(cmd)? {
+            0 => Ok(()),
+            code => std::process::exit(code),
+        },
         #[cfg(feature = "jupyter")]
         Command::Jupyter { action } => run_jupyter(action).await,
+        #[cfg(feature = "voice")]
+        Command::Voice { cmd } => gilamonster_agent::gila_voice::run(cmd).await,
         Command::HelperServer {
             config,
             config_dir,
