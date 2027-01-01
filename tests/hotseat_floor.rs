@@ -65,6 +65,10 @@ fn hotseat(home: &std::path::Path) -> Session {
     command.env("HOME", home);
     command.env("PATH", "/usr/bin:/bin");
     command.env("TERM", "xterm-256color");
+    // Where gila finds Python when it isn't in a system folder, as in CI.
+    if let Some(path) = std::env::var_os("LD_LIBRARY_PATH") {
+        command.env("LD_LIBRARY_PATH", path);
+    }
     let child = pty.slave.spawn_command(command).unwrap();
     let screen = Arc::new(Mutex::new(vt100::Parser::new(SIZE.rows, SIZE.cols, 0)));
     let (mut output, shown) = (pty.master.try_clone_reader().unwrap(), screen.clone());
