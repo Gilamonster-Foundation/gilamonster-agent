@@ -7265,9 +7265,12 @@ pub fn stop_server(handle_id: u64) -> Result<bool> {
     {
         Ok(response) => response,
         Err(error) => {
-            // A race with an independently stopped server is safe to clean only
-            // after a fresh, definite refusal check.
-            if matches!(listener_state(endpoint.socket_addr), ListenerState::Refused) {
+            // Another stop may have taken the server down, and its port can
+            // still be closing. Only a definite refusal makes cleanup safe.
+            if listener_becomes_refused(
+                endpoint.socket_addr,
+                LISTENER_CONNECT_TIMEOUT + DUPLICATE_STOP_RACE_TIMEOUT,
+            )? {
                 return cleanup_then_delete_registered_instance(&store, &record, false);
             }
             if error.is_timeout() {
