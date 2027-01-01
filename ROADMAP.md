@@ -65,7 +65,7 @@ These milestones are parts of one release, so they share the v0.6.0 tag.
   [newt-agent#4023](https://github.com/Gilamonster-Foundation/newt-agent/pull/4023)
   and [newt-agent#4026](https://github.com/Gilamonster-Foundation/newt-agent/pull/4026),
   which v0.9.1 lacks (M0)
-- a check of the release packages, which are built only for a tag (M3, M5b)
+- `bash` on a Windows machine without Git Bash or WSL (M3)
 - a session with a physical phone (M4a)
 - speech with a real microphone and speaker on each platform (M6). `gila code`
   has no dictation key until
