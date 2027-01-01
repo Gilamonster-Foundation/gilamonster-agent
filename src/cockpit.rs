@@ -35,6 +35,8 @@ pub enum PaneRole {
     Chat(PaneKind),
     /// The ambient shell pane, no driver, observe-only.
     Shell,
+    /// A session of another machine (#109). No driver here: that machine runs it.
+    Docked,
 }
 
 /// A **globally unique** pane identity, allocated once per pane for the life of
@@ -257,7 +259,7 @@ impl Cockpit {
     pub fn apply(&mut self, action: Action) -> Effect {
         match action {
             Action::NewChatTab => self.new_chat_tab(),
-            Action::SplitShell => self.split(Axis::Vertical, PaneRole::Shell),
+            Action::SplitShell => self.split_shell(Axis::Vertical),
             Action::NextTab => self.select_tab_rel(1),
             Action::PrevTab => self.select_tab_rel(-1),
             Action::LastTab => self.select_tab_rel(0), // no MRU yet; stay put
@@ -285,6 +287,24 @@ impl Cockpit {
         tab.layout.touch(f);
     }
 
+    /// Open a tab with `panes` docked panes side by side and switch to it. The
+    /// loop attaches a backend under each returned token.
+    pub fn open_docked_tab(&mut self, panes: usize) -> Vec<PaneToken> {
+        let layout = LayoutTree::even_h(panes);
+        let ids = layout.panes();
+        let tokens: HashMap<_, _> = ids.iter().map(|&id| (id, self.alloc_token())).collect();
+        let opened = ids.iter().map(|id| tokens[id]).collect();
+        self.tabs.push(Tab {
+            title: "docked".into(),
+            focused: ids[0],
+            roles: ids.iter().map(|&id| (id, PaneRole::Docked)).collect(),
+            tokens,
+            layout,
+        });
+        self.active = self.tabs.len() - 1;
+        opened
+    }
+
     fn new_chat_tab(&mut self) -> Effect {
         let title = (self.tabs.len() + 1).to_string();
         let token = self.alloc_token();
@@ -299,7 +319,7 @@ impl Cockpit {
         }
     }
 
-    fn split(&mut self, axis: Axis, role: PaneRole) -> Effect {
+    fn split_shell(&mut self, axis: Axis) -> Effect {
         self.fit_active();
         // Allocate before the split borrows the tab; a rejected split simply
         // retires the token unused (they are cheap and never reused anyway).
@@ -308,20 +328,13 @@ impl Cockpit {
         let Some(new_pane) = tab.layout.split(tab.focused, axis) else {
             return Effect::None; // too small to split
         };
-        tab.roles.insert(new_pane, role);
+        tab.roles.insert(new_pane, PaneRole::Shell);
         tab.tokens.insert(new_pane, token);
         tab.focused = new_pane;
         tab.layout.touch(new_pane);
-        match role {
-            PaneRole::Chat(kind) => Effect::OpenChatPane {
-                pane: new_pane,
-                token,
-                kind,
-            },
-            PaneRole::Shell => Effect::OpenShellPane {
-                pane: new_pane,
-                token,
-            },
+        Effect::OpenShellPane {
+            pane: new_pane,
+            token,
         }
     }
 
@@ -483,6 +496,7 @@ pub fn pane_label(role: PaneRole, id: PaneId, focused: bool) -> String {
         PaneRole::Chat(PaneKind::Reader) => "reader chat",
         PaneRole::Chat(PaneKind::Workbench) => "workbench chat",
         PaneRole::Shell => "shell",
+        PaneRole::Docked => "docked",
     };
     let focus = if focused { " ●" } else { "" };
     format!("{what} [{id}]{focus}")

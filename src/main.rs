@@ -19,6 +19,7 @@ use clap::Parser;
 use gilamonster_agent::cowork::{
     render_frame, restore_terminal, setup_terminal, CoworkApp, TerminalGuard, COWORK_SYSTEM_PROMPT,
 };
+use gilamonster_agent::docked::Hub;
 use gilamonster_agent::fleet::{render_fleet_frame, FleetModel, Step};
 use gilamonster_agent::follow::{
     config_from_backend, drive_comment, follow_tick, FollowTick, ObservationChannel, TypescriptTail,
@@ -27,8 +28,9 @@ use gilamonster_agent::helpers::Helpers;
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
 use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
-    capabilities, code_path, display, follow_no_target_report, follow_target, helper_server,
-    helpers, launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli, Command, DisplayCmd,
+    capabilities, carried, code_path, display, follow_no_target_report, follow_target,
+    helper_server, helpers, launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli,
+    Command, DisplayCmd,
 };
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
@@ -74,6 +76,10 @@ fn main() -> anyhow::Result<()> {
         Command::Solve { config, .. } => Some(solve::prepare(config)?),
         _ => None,
     };
+    // Surfaces that open the operator's own shell keep the operator's `PATH`.
+    if matches!(command, Command::Code { .. } | Command::Hotseat { .. }) {
+        carried::use_carried_bash();
+    }
     // Every gila surface is ambient: freeze the posture once, before Tokio.
     launch::apply_and_freeze_with_config(prepared_solve.as_ref().map(solve::PreparedSolve::config));
 
@@ -158,7 +164,7 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // surface); bare `gila matrix` prints the scaffold notice. The render
         // path + roster are unit-tested in `fleet.rs`; this arm owns only the raw
         // terminal loop (the by-design-uncovered tty surface) and the print.
-        Command::Matrix { mock } => run_matrix(mock),
+        Command::Matrix { mock, dock } => run_matrix(mock, &dock),
         Command::Monitor {
             display,
             follow,
@@ -179,7 +185,7 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // the keys.rs prefix dispatcher; live per-pane drivers + the ambient
         // shell PTY land in the next ratchet. Raw terminal loop = the same
         // by-design-uncovered carve-out as run_cowork / run_fleet_dashboard.
-        Command::Cockpit { path } => run_cockpit(path),
+        Command::Cockpit { path, dock } => run_cockpit(path, &dock),
         // Chain: one question through a LangChain LLMChain against the
         // configured newt backend. All logic is in `chain.rs` (unit + mocked
         // end-to-end tests); this arm owns only the config resolve + print,
@@ -996,7 +1002,7 @@ fn run_scrybe(server_uri: &str, doc_path: Option<&str>) -> anyhow::Result<()> {
 /// chat pane talks to the same inference endpoint as the rest of the airframe.
 /// The clamp, though, is minted only through `authority::driver_config` inside
 /// `ChatPaneBackend`: this function never builds a `TurnDriverConfig`.
-fn run_cockpit(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
+fn run_cockpit(path: Option<std::path::PathBuf>, dock: &[String]) -> anyhow::Result<()> {
     use crossterm::event::{self, Event, KeyEventKind};
     use gilamonster_agent::cockpit::tab_bar;
     use gilamonster_agent::cockpit_app::{route_app_key, AppKey, BackendProfile, CockpitApp};
@@ -1044,6 +1050,9 @@ fn run_cockpit(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     // every shell in `~` instead of the project you are sitting in).
     let pane_cwd = path.clone().or_else(|| std::env::current_dir().ok());
     let mut app = CockpitApp::new(profile, pty_shell_program(), pane_cwd);
+    if let Some(hub) = open_hub(dock)? {
+        app.open_docked(std::sync::Arc::new(hub));
+    }
 
     // --- terminal setup under an RAII guard (restored on EVERY exit) ---------
     setup_terminal()?;
@@ -1321,25 +1330,48 @@ fn run_monitor(
     result
 }
 
+/// Dock the machines at `addresses`, if there are any.
+fn open_hub(addresses: &[String]) -> anyhow::Result<Option<Hub>> {
+    if addresses.is_empty() {
+        return Ok(None);
+    }
+    let root = newt_core::Config::user_config_dir().context("no config directory")?;
+    Hub::open(root, addresses).map(Some)
+}
+
 /// `gila matrix` — watch the helper agents of every open session, or (`--mock`)
 /// a canned roster. Without a terminal it prints what it would show.
-fn run_matrix(mock: bool) -> anyhow::Result<()> {
+///
+/// It also shows the sessions of the machines at the `dock` addresses.
+fn run_matrix(mock: bool, dock: &[String]) -> anyhow::Result<()> {
     use std::io::IsTerminal;
 
     if mock {
         return run_fleet_dashboard(FleetModel::mock(), None);
     }
     let root = gilamonster_agent::gila_home()?.join("helpers");
-    let model = FleetModel::helpers(&helpers::sessions(&root), helpers::now());
+    let hub = open_hub(dock)?;
+    let read = || {
+        let hosts = hub.as_ref().map(Hub::hosts).unwrap_or_default();
+        let now = helpers::now();
+        FleetModel::helpers(&helpers::sessions(&root), now).with_docked(&hosts, now)
+    };
     if io::stdout().is_terminal() {
-        return run_fleet_dashboard(model, Some(&root));
+        return run_fleet_dashboard(read(), Some(&read));
     }
+    if let Some(hub) = &hub {
+        hub.settle();
+    }
+    let model = read();
     print!("{}", matrix_report(newt_identity::default_key_path()));
-    println!("\nHelpers in open sessions:");
+    println!("\nAgents:");
     for phase in model.phases() {
         for agent in &phase.agents {
             let state = agent.state.label();
-            println!("{}  {}  {state}  {}", phase.name, agent.model, agent.label);
+            // Names and titles can come from another machine.
+            let [name, model, label] = [&phase.name, &agent.model, &agent.label]
+                .map(|text| text.escape_debug().to_string());
+            println!("{name}  {model}  {}  {label}", state.escape_debug());
         }
     }
     Ok(())
@@ -1352,13 +1384,13 @@ fn run_matrix(mock: bool) -> anyhow::Result<()> {
 /// [`TerminalGuard`] so it is **always** restored (clean exit, error, or panic
 /// mid-render), then draws the dashboard each frame via the tested
 /// [`render_fleet_frame`] and folds each key press through the tested
-/// [`FleetModel::apply_key`] navigation state machine. With `live`, the folder
-/// helpers are kept in, it reads them again twice a second. All
+/// [`FleetModel::apply_key`] navigation state machine. With `live`, it reads the
+/// model again twice a second. All
 /// render/layout/navigation logic lives in the tested `fleet.rs`; this function
 /// only wires it to a real terminal — the same carve-out `run_cowork` uses.
 fn run_fleet_dashboard(
     mut model: FleetModel,
-    live: Option<&std::path::Path>,
+    live: Option<&dyn Fn() -> FleetModel>,
 ) -> anyhow::Result<()> {
     use crossterm::event::{self, Event, KeyEventKind};
     use ratatui::backend::CrosstermBackend;
@@ -1373,12 +1405,9 @@ fn run_fleet_dashboard(
     let loop_result: anyhow::Result<()> = (|| {
         let mut read = std::time::Instant::now();
         loop {
-            if let Some(root) = live {
+            if let Some(read_again) = live {
                 if !model.frozen() && read.elapsed() >= Duration::from_millis(500) {
-                    model.update(FleetModel::helpers(
-                        &helpers::sessions(root),
-                        helpers::now(),
-                    ));
+                    model.update(read_again());
                     read = std::time::Instant::now();
                 }
                 if let Some(helper) = model.open_helper().filter(|_| !model.frozen()) {

@@ -40,6 +40,9 @@ pub enum DockCmd {
     },
     /// List the approved devices.
     List,
+    /// Show the key this gila docks with. Approve it on a machine whose sessions
+    /// you want to see here with `--dock`.
+    Key,
 }
 
 /// Run one `gila dock` command and return its exit code.
@@ -108,6 +111,13 @@ fn run_with(
             println!("Revoked {}.", revoked.len());
         }
         DockCmd::List => print!("{}", render(&live(config, owner))),
+        DockCmd::Key => {
+            let root = config.parent().context("no config directory")?;
+            let key = crate::docked::key(root)?;
+            let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
+            let words = dock_registry::pubkey_words(&key).join(" ");
+            println!("Key:   {hex}\nWords: {words}");
+        }
     }
     Ok(0)
 }
