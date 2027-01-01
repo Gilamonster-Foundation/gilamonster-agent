@@ -25,8 +25,8 @@ use gilamonster_agent::follow::{
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
 use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
-    capabilities, code_path, follow_no_target_report, follow_target, launch, matrix_report, solve,
-    CapabilitiesCmd, Cli, Command,
+    capabilities, carried, code_path, follow_no_target_report, follow_target, launch,
+    matrix_report, solve, CapabilitiesCmd, Cli, Command,
 };
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
@@ -72,6 +72,10 @@ fn main() -> anyhow::Result<()> {
         Command::Solve { config, .. } => Some(solve::prepare(config)?),
         _ => None,
     };
+    // Surfaces that open the operator's own shell keep the operator's `PATH`.
+    if matches!(command, Command::Code { .. } | Command::Hotseat { .. }) {
+        carried::use_carried_bash();
+    }
     // Every gila surface is ambient: freeze the posture once, before Tokio.
     launch::apply_and_freeze_with_config(prepared_solve.as_ref().map(solve::PreparedSolve::config));
 
