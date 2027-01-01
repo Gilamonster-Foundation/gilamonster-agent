@@ -23,6 +23,7 @@ use gilamonster_agent::follow::{
     config_from_backend, drive_comment, follow_tick, FollowTick, ObservationChannel, TypescriptTail,
 };
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
+use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
     capabilities, code_path, follow_no_target_report, follow_target, launch, matrix_report, solve,
     CapabilitiesCmd, Cli, Command,
@@ -1484,17 +1485,11 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
     let base = gilamonster_agent::resolve_config()?;
     let composed = compose_hotseat_config(base, &skill);
 
-    // Serialize the composed config to a per-session file and point newt at it
-    // via $NEWT_CONFIG (its highest-precedence config source). Keyed on the PID
-    // so concurrent hotseat sessions don't collide.
-    let session_path =
-        std::env::temp_dir().join(format!("gila-hotseat-{}.toml", std::process::id()));
-    let toml = toml::to_string(&composed)
-        .map_err(|e| anyhow::anyhow!("failed to serialize hotseat session config: {e}"))?;
-    std::fs::write(&session_path, toml).map_err(|e| {
-        anyhow::anyhow!("failed to write hotseat session config {session_path:?}: {e}")
-    })?;
-    std::env::set_var("NEWT_CONFIG", &session_path);
+    // Write the composed config to a per-session file and point newt at it via
+    // $NEWT_CONFIG (its highest-precedence config source). `session` has to
+    // outlive the TUI: dropping it removes the file.
+    let session = SessionConfig::write(&composed, operator_cards_dir().as_deref())?;
+    std::env::set_var("NEWT_CONFIG", session.path());
 
     print!("{}", hotseat_notice(&skill));
 
@@ -1522,13 +1517,8 @@ fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     let mounted = entries.len();
     let base = gilamonster_agent::resolve_config()?;
     let composed = capabilities::compose_agent_mcp(base, entries);
-    let session_path = std::env::temp_dir().join(format!("gila-caps-{}.toml", std::process::id()));
-    let toml = toml::to_string(&composed)
-        .map_err(|e| anyhow::anyhow!("failed to serialize capability session config: {e}"))?;
-    std::fs::write(&session_path, toml).map_err(|e| {
-        anyhow::anyhow!("failed to write capability session config {session_path:?}: {e}")
-    })?;
-    std::env::set_var("NEWT_CONFIG", &session_path);
+    let session = SessionConfig::write(&composed, operator_cards_dir().as_deref())?;
+    std::env::set_var("NEWT_CONFIG", session.path());
     eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
     newt_tui::run_code(code_path(&path), false, None, None, None, None)
 }
