@@ -35,12 +35,23 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# unpack_zip <file> <directory>
+# Windows has no unzip; fall back to the tar that ships with it (bsdtar reads zip).
+unpack_zip() {
+  if command -v unzip &>/dev/null; then
+    unzip -q "$1" -d "$2"
+  else
+    # Use the full path to Windows tar.exe because Git's tar cannot read zips.
+    "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$1")" -C "$(cygpath -w "$2")"
+  fi
+}
+
 case "$pkg" in
   *.tar.gz)
     tar -xzf "$pkg" -C "$work"
     ;;
   *.zip)
-    unzip -q "$pkg" -d "$work"
+    unpack_zip "$pkg" "$work"
     ;;
   *.deb)
     dpkg-deb -x "$pkg" "$work"
@@ -51,7 +62,7 @@ case "$pkg" in
     ;;
   *.nupkg)
     [ -n "$zip" ] || { echo "::error::a .nupkg needs its release .zip: test-package.sh <package> <zip>" >&2; exit 1; }
-    unzip -q "$pkg" -d "$work"
+    unpack_zip "$pkg" "$work"
     ps1=$(find "$work" -type f -ipath '*tools/chocolateyinstall.ps1' | head -1)
     [ -n "$ps1" ] || { echo "::error::$pkg: no tools/chocolateyinstall.ps1 inside" >&2; exit 1; }
     # The install script must pin the exact release zip we checked.
