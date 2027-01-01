@@ -55,8 +55,18 @@ can be spoken to.
 | **M5c** | Working displays are cached, and the agent fits them to the situation | #112 | M5b |
 | **M6** | Push-to-talk and spoken replies, processed locally | #113 | M0, [agent-voice#10](https://github.com/Gilamonster-Foundation/agent-voice/pull/10) for push-to-talk |
 
-After M0, work on M1, M2, M3 and M5a can run in parallel. These milestones are
-parts of one release, so they share the v0.6.0 tag.
+These milestones are parts of one release, so they share the v0.6.0 tag.
+
+**Status on 2027-01-01.** The code for every milestone is written, and the
+[changelog](CHANGELOG.md) lists it. Left before the release:
+
+- newt's `v0.9.1` tag, which gila will pin (M0)
+- a check of the release packages, which are built only for a tag (M3, M5b)
+- a session with a physical phone (M4a)
+- speech with a real microphone and speaker on each platform (M6). `gila code`
+  has no dictation key until
+  [newt-agent#3819](https://github.com/Gilamonster-Foundation/newt-agent/pull/3819)
+- the recorded demo in the epic
 
 Decisions for this release:
 
