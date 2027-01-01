@@ -10,8 +10,8 @@ cockpit milestones continue inside 0.4.x.
 
 ## Unreleased — v0.6.0
 
-Requires Rust 1.98 to build. Runs on newt `eab53bc2`, after its 0.9.1 line
-opened. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gilamonster-agent/issues/103).
+Requires Rust 1.98 to build. Runs on newt `eab53bc2`, which has changes that
+v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gilamonster-agent/issues/103).
 
 ### Added
 
