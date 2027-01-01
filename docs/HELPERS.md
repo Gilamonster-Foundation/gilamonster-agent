@@ -1,0 +1,50 @@
+# Helper agents
+
+In `gila code`, the model can hand a task to a helper: a separate `newt` agent
+with its own copy of the repository and only the permissions the model lists.
+gila itself runs with your full permissions. A helper doesn't.
+
+## What you need
+
+- **newt**, a release whose `newt headless --help` lists `--grants` and
+  `--require-fence`. gila uses the one on your `PATH`, or the one `GILA_NEWT`
+  names.
+- **A Git repository** with at least one commit.
+- **macOS, or Linux with Landlock.** newt can't confine the programs a helper
+  runs on Windows yet, so there are no helpers there.
+
+When one of these is missing, `gila code` says which and starts without helpers.
+
+## What a helper can do
+
+| | By default |
+|---|---|
+| Change files | Only in its own copy of the repository. The model can narrow this to some paths |
+| Read files | Everything you can read |
+| Run programs | Any, held to the same write limits. The model can list specific ones |
+| Use the network | Not at all, apart from newt's own connection to your model. The model can name hosts |
+
+On Linux, programs are kept off the network only if your kernel's Landlock
+supports it. macOS always does it, but it can't limit a program to particular
+hosts.
+
+A helper uses your newt configuration and default model. It can't start helpers
+of its own. Up to four run at once.
+
+## What happens to its work
+
+A helper starts from your last commit, so it doesn't see uncommitted changes.
+When it ends, the model gets a diff and a patch file, and applies the patch with
+`git apply` if you want it. Nothing else reaches your files.
+
+Helpers stop when your session ends. Their files stay in
+`~/.gila/helpers/session-*/` (or under `GILA_HOME`) until you delete them:
+
+- `task.md` and `grants.json`: what the helper was told and allowed
+- `output.log` and `events.jsonl`: what it did
+- `tree/`: its copy of the repository
+- `changes.patch`: its changes, once the model has asked for them
+
+After deleting a session folder, run `git worktree prune` in the repository.
+
+_Model: claude-opus-5-6 | Harness: Claude Code | Operator: Shawn Hartsock | Date: 2027-01-01_
