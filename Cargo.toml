@@ -28,6 +28,10 @@ python-bridge = ["dep:pyo3"]
 jupyter = ["dep:nbformat", "dep:reqwest", "dep:url", "dep:directories", "dep:fs4", "dep:atomicwrites", "dep:rand", "dep:argon2", "dep:windows-sys"]
 # Test-only feature: builds the gila-jupyter-fixture binary for fixture-based tests
 jupyter-test-fixture = ["jupyter"]
+# Compile `gila voice` (`src/gila_voice.rs`). Off by default so other builds pull
+# no audio, ONNX Runtime or whisper.cpp dependencies. The target directory must
+# be named `target`: piper-phonemize's build script searches for that name.
+voice = ["dep:agent-voice"]
 
 [[bin]]
 name = "gila"
@@ -89,6 +93,8 @@ tokio = { version = "1", features = ["full"] }
 # server over the SAME stdio JSON-RPC transport the inherited TUI uses, so the
 # check exercises the real path, not a re-implementation. Same pinned rev.
 newt-mcp-client = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
+# Local speech for the `voice` feature, pinned to agent-voice main.
+agent-voice = { git = "https://github.com/Gilamonster-Foundation/agent-voice", rev = "c9fcf9cf13fc7b05af0806132fd684eb22803025", optional = true }
 # `gila capabilities check` builds tool-call arguments and reads MCP results.
 serde_json = "1"
 sha2 = "0.10"

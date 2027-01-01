@@ -574,6 +574,8 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         },
         #[cfg(feature = "jupyter")]
         Command::Jupyter { action } => run_jupyter(action).await,
+        #[cfg(feature = "voice")]
+        Command::Voice { cmd } => gilamonster_agent::gila_voice::run(cmd).await,
         Command::HelperServer {
             config,
             config_dir,
