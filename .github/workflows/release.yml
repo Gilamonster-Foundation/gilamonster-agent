@@ -2,9 +2,13 @@
 # Windows x86_64, plus .deb/.rpm (nfpm), a Homebrew formula and a Chocolatey
 # package, attached to the GitHub Release for the tag.
 #
-# Triggers: a `v*` tag push, or `workflow_dispatch` with `tag` naming an
+# Triggers: a `v*` tag push, or `workflow_dispatch` with either `tag` naming an
 # EXISTING version tag (used to attach assets to a Release whose tag predates
-# this workflow, e.g. v0.4.0). The `resolve` job validates the tag's shape,
+# this workflow, e.g. v0.4.0) or `commit` naming a full 40-character SHA for a
+# TRIAL run: packages are built, tested and content-checked from that commit
+# with a stand-in tag (e.g. v0.5.0-trial) but the GitHub Release job is skipped,
+# so nothing is published. Giving both inputs, or neither, fails the resolve job.
+# The `resolve` job validates the input,
 # resolves exactly `refs/tags/<tag>` to one commit (a same-named branch cannot
 # influence it), and every later job checks out THAT commit for the source.
 # Packaging recipes (packaging/, this workflow's own revision) are checked out
@@ -38,12 +42,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing version tag to build and attach assets to (e.g. v0.4.0)"
-        required: true
+        description: "Existing version tag to build and attach assets to (e.g. v0.4.0). Leave empty for a trial run."
+        required: false
+        type: string
+      commit:
+        description: "Trial run: full 40-character commit SHA to build and test WITHOUT publishing (mutually exclusive with tag)"
+        required: false
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   RUST_BACKTRACE: 1
@@ -56,6 +64,7 @@ jobs:
     outputs:
       tag: ${{ steps.r.outputs.tag }}
       commit: ${{ steps.r.outputs.commit }}
+      trial: ${{ steps.r.outputs.trial }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,30 +72,20 @@ jobs:
       - id: r
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          INPUT_COMMIT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${INPUT_TAG}"
-          else
-            TAG="${GITHUB_REF_NAME}"
+          # A tag push always releases; only a dispatch with `commit` is a trial.
+          # The script itself rejects both inputs or a bad commit SHA. The first
+          # checkout already holds this workflow's own revision, so the script
+          # runs straight from packaging/.
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            INPUT_TAG="$GITHUB_REF_NAME"
+            INPUT_COMMIT=""
           fi
-          # Bare version tag only: no branch names, SHAs, or full refs.
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'; then
-            echo "::error::'$TAG' is not a version tag (vX.Y.Z[-pre])"; exit 1
-          fi
-          # Exactly refs/tags/<tag>, peeled to the commit it points at.
-          line=$(git ls-remote --tags origin "refs/tags/${TAG}^{}" "refs/tags/${TAG}")
-          COMMIT=$(printf '%s\n' "$line" | awk '$2=="refs/tags/'"$TAG"'^{}" {print $1}')
-          [ -n "$COMMIT" ] || COMMIT=$(printf '%s\n' "$line" | awk '$2=="refs/tags/'"$TAG"'" {print $1}')
-          if [ -z "$COMMIT" ]; then
-            echo "::error::tag '$TAG' does not exist on origin"; exit 1
-          fi
-          if [ "${GITHUB_EVENT_NAME}" != "workflow_dispatch" ] && [ "$COMMIT" != "$GITHUB_SHA" ]; then
-            echo "::error::tag '$TAG' resolves to $COMMIT, not the pushed $GITHUB_SHA"; exit 1
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
-          echo "releasing $TAG at $COMMIT (recipes from $GITHUB_SHA)"
+          packaging/resolve-release.sh "$INPUT_TAG" "$INPUT_COMMIT" >resolved
+          grep -E '^(tag|commit|trial)=' resolved >> "$GITHUB_OUTPUT"
+          grep -vE '^(tag|commit|trial)=' resolved || true
 
   build-binaries:
     name: Build (${{ matrix.label }})
@@ -120,6 +119,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-${{ matrix.target }}
+          # A trial builds a commit that may never be reviewed; keep its cache
+          # out of the one real releases read.
+          save-if: ${{ needs.resolve.outputs.trial == 'false' }}
 
       - name: Static OpenSSL (macOS)
         if: matrix.platform == 'macos-latest'
@@ -206,6 +208,15 @@ jobs:
           Compress-Archive -Path $STAGE -DestinationPath "$STAGE.zip"
           echo "ARCHIVE=$STAGE.zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      # Same guard as the tool build above: a tag from before src/carried.rs
+      # is packaged without tools on purpose.
+      - name: Test the archive's carried tools
+        if: hashFiles('src/carried.rs') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          recipes/packaging/test-package.sh "$ARCHIVE"
+
       - name: Upload archive artifact
         uses: actions/upload-artifact@v4
         with:
@@ -217,7 +228,9 @@ jobs:
   linux-packages:
     name: Linux packages (deb + rpm)
     needs: [resolve, build-binaries]
-    continue-on-error: true
+    # A trial must fail: its only purpose is to show problems. A real release
+    # keeps going past one of these three jobs and fails at the end.
+    continue-on-error: ${{ needs.resolve.outputs.trial == 'false' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
@@ -267,6 +280,12 @@ jobs:
           nfpm pkg --config recipes/packaging/nfpm.yaml --packager deb --target dist/
           nfpm pkg --config recipes/packaging/nfpm.yaml --packager rpm --target dist/
           ls -la dist/
+      - name: Test packages carry and run the tools
+        if: hashFiles('src/carried.rs') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in dist/*; do recipes/packaging/test-package.sh "$p"; done
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
@@ -277,7 +296,7 @@ jobs:
   homebrew-formula:
     name: Homebrew formula
     needs: [resolve, build-binaries]
-    continue-on-error: true
+    continue-on-error: ${{ needs.resolve.outputs.trial == 'false' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
@@ -315,7 +334,7 @@ jobs:
   chocolatey-package:
     name: Chocolatey package
     needs: [resolve, build-binaries]
-    continue-on-error: true
+    continue-on-error: ${{ needs.resolve.outputs.trial == 'false' }}
     runs-on: windows-latest
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
@@ -352,6 +371,15 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           choco pack pack/gila.nuspec --outputdirectory dist
           Get-ChildItem dist
+      - name: Test the nupkg pins the release zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No carried.rs guard: the .nupkg check verifies the install script's
+          # sha256 and file name, not the carried tools.
+          recipes/packaging/test-package.sh \
+            dist/*.nupkg \
+            "incoming/gilamonster-agent-${TAG}-windows-x86_64.zip"
       - name: Upload nupkg
         uses: actions/upload-artifact@v4
         with:
@@ -362,7 +390,13 @@ jobs:
   github-release:
     name: GitHub release (${{ needs.resolve.outputs.tag }})
     needs: [resolve, build-binaries, linux-packages, homebrew-formula, chocolatey-package]
+    # A trial run never publishes: resolve rejects any dispatch that names a
+    # tag alongside the trial commit, so trial=true can only mean "no release".
+    # Compare against 'false' (not != 'true') so an empty output cannot publish.
+    if: needs.resolve.outputs.trial == 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       TAG: ${{ needs.resolve.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
