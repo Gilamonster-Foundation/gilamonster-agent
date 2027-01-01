@@ -174,7 +174,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir carried
-          GILA_MANIFEST=$PWD/Cargo.toml recipes/packaging/stage-tools.sh carried ${{ matrix.target }}
+          GILA_LOCK=$PWD/Cargo.lock recipes/packaging/stage-tools.sh carried ${{ matrix.target }}
           recipes/packaging/test-tools.sh carried
 
       - name: Stage release contents (Unix)

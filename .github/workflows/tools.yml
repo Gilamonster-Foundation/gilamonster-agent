@@ -9,7 +9,7 @@ on:
       - .github/workflows/tools.yml
       - packaging/**
       - src/carried.rs
-      - Cargo.toml
+      - Cargo.lock
   workflow_dispatch:
 
 permissions:

@@ -13,8 +13,10 @@ gila=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 newt=${NEWT_SOURCE:-$stage/../newt-source}
 
 if [ ! -d "$newt" ]; then
-  rev=$(sed -n 's/^newt-core = .*rev = "\([0-9a-f]*\)".*/\1/p' "${GILA_MANIFEST:-$gila/Cargo.toml}")
-  [ -n "$rev" ] || { echo "no newt-core revision in Cargo.toml" >&2; exit 1; }
+  # Cargo.lock has the full revision. Git can't fetch the short one in Cargo.toml.
+  rev=$(sed -n 's/^source = .*newt-agent?rev=[0-9a-f]*#\([0-9a-f]\{40\}\)"$/\1/p' \
+    "${GILA_LOCK:-$gila/Cargo.lock}" | sort -u)
+  [ "${#rev}" = 40 ] || { echo "Cargo.lock must name one newt-agent revision" >&2; exit 1; }
   git init --quiet "$newt"
   git -C "$newt" fetch --quiet --depth 1 https://github.com/Gilamonster-Foundation/newt-agent "$rev"
   git -C "$newt" checkout --quiet FETCH_HEAD
