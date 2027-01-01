@@ -1543,11 +1543,10 @@ fn run_cowork(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
 
     // Seed the cowork framing so the agent knows it shares a screen with the
     // human's shell.
-    let driver = TurnDriver::with_transcript(
+    let mut app = CoworkApp::new(
         driver_config,
         vec![MemMessage::system(COWORK_SYSTEM_PROMPT)],
     );
-    let mut app = CoworkApp::new(ObservationChannel::new(driver));
     // #48: the tmux prefix dispatcher. Every keystroke passes through it before
     // reaching the PTY, so a bare Ctrl+B arms a prefix instead of leaking 0x02
     // into the user's shell.

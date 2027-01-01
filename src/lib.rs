@@ -87,6 +87,7 @@ pub mod scrybe;
 pub mod session_config;
 pub mod solve;
 pub mod solve_contract;
+pub mod turn_log;
 pub mod venv;
 
 /// The `gila` command-line surface. Parsed in `main`, re-exported here so the
