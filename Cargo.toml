@@ -62,7 +62,10 @@ required-features = ["jupyter-test-fixture"]
 # newt-core / newt-inference / newt-tools / newt-skills / newt-mcp-client).
 # gilamonster reuses it directly and will extend it; "inherits and extends" is a
 # git dependency on a sibling repo, not a fork.
-newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7" }
+# `mesh` adds `/dock server`, `client`, `view` and `send` to `gila code` (#108).
+# `rich-tui` is the only input line a remote prompt can wake. The plain one
+# leaves it waiting for a key press at the host.
+newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "63780ca7", features = ["mesh", "rich-tui"] }
 # The cowork foundation (newt PR #310 / issue #308): the redaction-gated
 # `ShellObservation` seam, the non-blocking `TurnDriver` (submit_observation /
 # submit / poll / cancel), and `transcript_lines`. `gila follow` consumes these
@@ -220,8 +223,8 @@ opt-level = 3
 lto = "thin"
 strip = true
 
-# newt patches crossterm to a fork with a bounded cursor-position retry (newt
-# #2644) and `position_to` for its `rich-tui` cockpit. A `[patch]` does not
-# propagate to git-dep consumers; gila does not enable `rich-tui` and its own
-# ratatui surfaces use fullscreen viewports, so that patch is deliberately not
-# restated. Revisit if gila ever enables newt's rich UI.
+# newt's `rich-tui` needs its crossterm fork: a bounded cursor query (newt #2644)
+# and `position_to`. A `[patch]` doesn't reach git dependents, so it is restated
+# here. Keep it equal to the one in newt's Cargo.toml at the pinned revision.
+[patch.crates-io]
+crossterm = { git = "https://github.com/hartsock/crossterm", rev = "e9c36cfbc1aff7a1f23e0c6096a3acdea0eae2b5" }

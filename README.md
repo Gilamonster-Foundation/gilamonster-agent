@@ -92,6 +92,7 @@ For local Newt changes, run `just overlay-on`, edit the generated
 | [docs/decisions/ambient_native_shell_default.md](docs/decisions/ambient_native_shell_default.md) | The ambient-authority policy summarized above |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the hybrid Rust/Python command dispatch works |
 | [docs/COMMANDS.md](docs/COMMANDS.md) | Per-command routing: Rust-native, in-process Python, or shell-delegate |
+| [docs/SHARING.md](docs/SHARING.md) | Share a `gila code` session with another device, or join one |
 | [docs/DISPLAYS.md](docs/DISPLAYS.md) | `gila monitor` and the display file format |
 | [docs/HELPERS.md](docs/HELPERS.md) | Confined newt agents that `gila code` can hand tasks to |
 | [docs/MIGRATION.md](docs/MIGRATION.md) | Switching a Python gilabot daily driver to `gila` |
