@@ -331,6 +331,45 @@ jobs:
       - name: process-tree and lifecycle behavior
         run: cargo test --no-default-features --features jupyter-test-fixture --test test_cross_process_lifecycle
 
+  voice:
+    name: Voice (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # CI-ONLY job: it builds whisper.cpp and downloads ONNX Runtime and Piper,
+    # so .githooks/pre-push does not mirror it. Runners have no audio devices
+    # or models, so the tests don't speak or listen.
+    steps:
+      - uses: actions/checkout@v4
+      - name: ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        if: runner.os != 'Windows'
+        with:
+          components: clippy
+      # ort-sys rc.10 stages its DLLs by walking up from OUT_DIR, and Cargo
+      # 1.100 changed that layout. agent-voice's CI has the same pin.
+      - uses: dtolnay/rust-toolchain@1.99.0
+        if: runner.os == 'Windows'
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: voice
+          # Cleaning the target directory removes Piper's libraries but leaves
+          # the directory its build script takes as proof they are there.
+          cache-targets: false
+      - name: clippy --features voice
+        run: cargo clippy --no-default-features --features voice --all-targets -- -D warnings
+      - name: test voice commands
+        run: cargo test --no-default-features --features voice --lib gila_voice
+      - name: the command starts
+        run: cargo run --no-default-features --features voice --bin gila -- voice --help
+
   real-jupyter:
     name: Real Jupyter lifecycle (${{ matrix.profile }})
     runs-on: ${{ vars.GMF_LINUX_RUNNER || 'ubuntu-latest' }}

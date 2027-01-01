@@ -65,6 +65,8 @@ pub mod gila_status;
 pub mod gila_todos;
 pub mod gila_update;
 pub mod gila_version;
+#[cfg(feature = "voice")]
+pub mod gila_voice;
 pub mod gila_worktree;
 pub mod gila_wsl;
 pub mod hotseat;
@@ -371,6 +373,14 @@ pub enum Command {
     Jupyter {
         #[command(subcommand)]
         action: gila_jupyter::JupyterCmd,
+    },
+    /// Speak, listen and list audio devices, all on this machine (compiled with
+    /// `--features voice`). Settings are in `voice.toml` under GILA_HOME
+    /// (default ~/.gila).
+    #[cfg(feature = "voice")]
+    Voice {
+        #[command(subcommand)]
+        cmd: gila_voice::VoiceCmd,
     },
     /// Shell-delegate fallback: any subcommand gilamonster-agent has not yet
     /// ported from gilabot (Python). clap's `external_subcommand` catch-all

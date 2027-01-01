@@ -39,6 +39,23 @@ bridge cannot be prebuilt portably, so the Python-backed command groups
 delegate to a `gila` from the Python gilabot package if one is on PATH. Build
 from source with `just install` for the in-process bridge.
 
+### Speech
+
+`gila voice` speaks text, transcribes the microphone and lists audio devices.
+Everything runs on your machine. It is an optional part of a source build:
+
+```bash
+CARGO_TARGET_DIR="$PWD/target" cargo install --path . --features voice
+gila voice devices
+gila voice say "The build passed."
+gila voice listen
+```
+
+The build needs CMake and a C++ compiler, and on Linux the ALSA headers
+(`libasound2-dev`). The target directory must be named `target`. `say` and
+`listen` need the [agent-voice models](https://github.com/Gilamonster-Foundation/agent-voice#models).
+Settings are in `~/.gila/voice.toml`.
+
 ## Use
 
 ```bash
