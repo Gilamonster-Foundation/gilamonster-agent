@@ -160,7 +160,7 @@ pub enum Command {
     /// search via the modulex proxy** wired as a stdio tool surface. gila ships
     /// the generic composition only — the enterprise search targets + credentials
     /// live in the operator's private modulex config. Engage the floor with
-    /// `/mode hotseat` once the TUI is up.
+    /// `/settings posture hotseat` once the TUI is up.
     Hotseat {
         /// Optional working path the hotseat session runs against.
         path: Option<PathBuf>,

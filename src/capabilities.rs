@@ -17,9 +17,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{Context, Result};
-use newt_core::mcp::{McpServerEntry, McpTrust, TransportKind};
 use newt_core::Config;
 use newt_mcp_client::{McpConnection, StdioTransport};
+use newt_mcp_config::{McpServerEntry, McpTrust, TransportKind};
 use serde_json::json;
 
 use crate::manifest::{CapabilityEntry, Expose, Manifest};
@@ -62,6 +62,11 @@ fn entry_for_with(g: &GilacapCmd, name: &str) -> McpServerEntry {
         oauth_client_id: None,
         oauth_scopes: None,
         oauth_callback_port: None,
+        oauth_callback_path: None,
+        oauth_resource: None,
+        suppress_import: false,
+        // newt hides a server's tools from the model without this grant.
+        model_access: true,
         // gila-owned wiring (the manifest the operator edited) — trusted config.
         trust: McpTrust::Trusted,
         origin: None,
@@ -140,7 +145,7 @@ pub async fn check(name: &str) -> Result<()> {
     let leash = crate::resolve_config()
         .unwrap_or_default()
         .mcp_probe_caveats(&workspace);
-    let admitted = newt_core::mcp::admit(&entry)
+    let admitted = newt_mcp_config::admit(&entry)
         .map_err(|e| anyhow::anyhow!("capability '{name}' MCP entry not admitted: {e}"))?;
     let transport = StdioTransport::spawn(&admitted, &leash).with_context(|| {
         format!(
@@ -354,7 +359,7 @@ mod tests {
         assert_eq!(e.args, ["mcp", "mogul"]);
         assert!(e.is_valid());
         assert!(
-            newt_core::mcp::admit(&e).is_ok(),
+            newt_mcp_config::admit(&e).is_ok(),
             "gila-owned entries must satisfy newt's spawn admission gate"
         );
     }
@@ -457,6 +462,7 @@ mod tests {
         let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(names, ["confluence", "gl"]); // mogul (cli-only) excluded
         assert_eq!(entries[0].args, ["mcp", "confluence"]); // served via gilacap mcp
+        assert!(entries.iter().all(|e| e.model_access)); // else newt hides the tools
     }
 
     #[test]
@@ -477,6 +483,10 @@ mod tests {
             oauth_client_id: None,
             oauth_scopes: None,
             oauth_callback_port: None,
+            oauth_callback_path: None,
+            oauth_resource: None,
+            suppress_import: false,
+            model_access: false,
             trust: McpTrust::Trusted,
             origin: None,
         });

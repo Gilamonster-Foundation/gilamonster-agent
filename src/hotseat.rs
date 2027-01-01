@@ -47,7 +47,7 @@
 //!   floor: writes + exec denied, net denied, a tool-call ceiling).
 //! - [`modulex_mcp_entry`] — the stdio [`McpServerEntry`] for the modulex proxy.
 //! - [`hotseat_mode`] — the [`ModeConfig`] binding skill + preset + framing that
-//!   `/mode hotseat` applies atomically.
+//!   `/settings posture hotseat` applies atomically.
 //! - [`compose_hotseat_config`] — overlay all three onto the operator's resolved
 //!   newt [`Config`], leaving every other field untouched.
 //! - [`triage_skill_name`] — resolve the triage skill name (CLI/env override or
@@ -56,16 +56,17 @@
 //! The `gila hotseat` binary arm (`src/main.rs`) resolves the operator's config,
 //! calls [`compose_hotseat_config`], writes the composed config to a session
 //! file, points `$NEWT_CONFIG` at it, and hands off to the inherited newt TUI —
-//! where the operator engages the floor with `/mode hotseat`. That last hand-off
+//! where the operator engages the floor with `/settings posture hotseat`. That last hand-off
 //! (real-tty TUI launch + the filesystem write) is the only by-design-uncovered
 //! surface, mirroring the carve-out `gila follow` / `gila cowork` use.
 
-use newt_core::config::ModeConfig;
-use newt_core::mcp::{McpServerEntry, McpTrust, TransportKind};
-use newt_core::{Config, NamedPermissionPreset};
+use newt_core::Config;
+use newt_mcp_config::{McpServerEntry, McpTrust, TransportKind};
+use newt_policy::posture::ModeConfig;
+use newt_policy::NamedPermissionPreset;
 
 /// The name of the hotseat mode (`[modes.hotseat]`) the operator engages with
-/// `/mode hotseat`. Also the key gila writes into the composed config.
+/// `/settings posture hotseat`. Also the key gila writes into the composed config.
 pub const HOTSEAT_MODE_NAME: &str = "hotseat";
 
 /// The name of the read-only triage permission preset
@@ -166,13 +167,18 @@ pub fn modulex_mcp_entry() -> McpServerEntry {
         oauth_client_id: None,
         oauth_scopes: None,
         oauth_callback_port: None,
+        oauth_callback_path: None,
+        oauth_resource: None,
+        suppress_import: false,
+        // newt hides a server's tools from the model without this grant.
+        model_access: true,
         // gila-owned wiring, minted here (not a borrowed overlay) — trusted.
         trust: McpTrust::Trusted,
         origin: None,
     }
 }
 
-/// Build the hotseat [`ModeConfig`] — the atomic binding `/mode hotseat`
+/// Build the hotseat [`ModeConfig`] — the atomic binding `/settings posture hotseat`
 /// applies: preload the `skill` triage body, clamp to the [`HOTSEAT_PRESET_NAME`]
 /// preset (the read-only floor), and inject the [`HOTSEAT_FRAMING`] system-prompt
 /// line. All three apply together or not at all (newt's #307 guarantee), so the
@@ -255,18 +261,20 @@ pub fn compose_hotseat_config(mut base: Config, skill: &str) -> Config {
 /// The notice `gila hotseat` prints before handing off to the TUI, telling the
 /// operator the cockpit is wired and how to engage the read-only floor. Pure
 /// (returns the string) so the wording — including the read-only contract and
-/// the `/mode hotseat` engage step — is unit-tested. States the posture plainly
-/// so the operator knows the agent is a triager, never an actor.
+/// the `/settings posture hotseat` engage step — is unit-tested. States the
+/// posture plainly so the operator knows the agent is a triager, never an actor.
 #[must_use]
 pub fn hotseat_notice(skill: &str) -> String {
     format!(
         "gila hotseat (on-call triage): wired the read-only floor (preset \
          '{HOTSEAT_PRESET_NAME}'), the '{skill}' triage skill, and authenticated \
          MCP search via the modulex proxy (stdio).\n\
-         Engage the read-only clamp with `/mode {HOTSEAT_MODE_NAME}` once the TUI \
+         Engage the read-only clamp with `/settings posture {HOTSEAT_MODE_NAME}` once the TUI \
          is up: it preloads the runbook skill and applies the authority floor \
          (writes, exec, and direct network are denied — search and acknowledge \
-         only). The floor holds over --yolo and session grants. The enterprise \
+         only). The floor holds over --yolo and session grants. It is on only \
+         after newt answers `permission posture: {HOTSEAT_MODE_NAME}`; if the \
+         skill is not installed, nothing is applied. The enterprise \
          search targets + credentials live in your private modulex config, never \
          in gila.\n"
     )
@@ -275,7 +283,8 @@ pub fn hotseat_notice(skill: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use newt_core::{Caveats, CaveatsExt};
+    use newt_core::Caveats;
+    use newt_policy::caveats::CaveatsExt;
 
     // --- the read-only floor (ties to #307's clamp) -------------------------
 
@@ -326,6 +335,10 @@ mod tests {
     #[test]
     fn modulex_mcp_entry_is_a_valid_stdio_server() {
         let entry = modulex_mcp_entry();
+        assert!(
+            entry.model_access,
+            "newt hides the tools without this grant"
+        );
         assert_eq!(entry.name, MODULEX_MCP_NAME);
         assert_eq!(entry.transport, TransportKind::Stdio);
         assert_eq!(entry.command.as_deref(), Some(MODULEX_MCP_COMMAND));
@@ -467,6 +480,10 @@ mod tests {
             oauth_client_id: None,
             oauth_scopes: None,
             oauth_callback_port: None,
+            oauth_callback_path: None,
+            oauth_resource: None,
+            suppress_import: false,
+            model_access: false,
             trust: McpTrust::Trusted,
             origin: None,
         });
@@ -575,7 +592,8 @@ mod tests {
     fn hotseat_notice_states_the_read_only_contract_and_engage_step() {
         let notice = hotseat_notice("oncall-triage");
         assert!(notice.contains("read-only"));
-        assert!(notice.contains(&format!("/mode {HOTSEAT_MODE_NAME}")));
+        assert!(notice.contains(&format!("/settings posture {HOTSEAT_MODE_NAME}")));
+        assert!(notice.contains(&format!("permission posture: {HOTSEAT_MODE_NAME}")));
         assert!(notice.contains("oncall-triage"));
         assert!(notice.contains("modulex"));
         // Names the floor and that it holds over yolo/grants.

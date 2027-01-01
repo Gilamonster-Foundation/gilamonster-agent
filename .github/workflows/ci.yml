@@ -89,7 +89,7 @@ jobs:
     name: Headless portability (Debian 12)
     runs-on: ${{ vars.GMF_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
-    container: rust:1.91-bookworm
+    container: rust:1.98-bookworm
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2

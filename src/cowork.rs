@@ -96,7 +96,7 @@ pub fn driver_caveats(config: &newt_core::Config, workspace: &str) -> newt_core:
     let deliberately_unbounded =
         matches!(caveats.fs_read, Scope::All) && matches!(caveats.fs_write, Scope::All);
     if !deliberately_unbounded {
-        newt_core::caveats::apply_cli_fs_grants(&mut caveats, workspace);
+        newt_core::git_hardening::apply_cli_fs_grants(&mut caveats, workspace);
     }
     caveats
 }
