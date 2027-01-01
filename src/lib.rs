@@ -77,6 +77,7 @@ pub mod pty;
 #[cfg(feature = "python-bridge")]
 pub mod python_bridge;
 pub mod scrybe;
+pub mod session_config;
 pub mod solve;
 pub mod solve_contract;
 pub mod venv;
