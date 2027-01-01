@@ -42,6 +42,7 @@ to `src/delegate.rs`.
 | `log activity` | Rust-native | |
 | `log prompt` | Rust-native | |
 | `worktree` | Rust-native | |
+| `dock` | Rust-native | Devices that may join a shared session. See [SHARING.md](SHARING.md) |
 | `confluence` | In-process Python | pyo3 bridge into `gilabot.main()` |
 | `jira` | In-process Python | |
 | `slack` | In-process Python | |

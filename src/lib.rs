@@ -45,6 +45,7 @@ pub mod gila_commit_msg;
 pub mod gila_completion;
 pub mod gila_daily;
 pub mod gila_dev;
+pub mod gila_dock;
 #[cfg(feature = "native-git")]
 pub mod gila_git;
 pub mod gila_ideas;
@@ -355,6 +356,11 @@ pub enum Command {
     Worktree {
         #[command(subcommand)]
         cmd: WorktreeCmd,
+    },
+    /// Choose which devices may join a session shared with `/dock server`.
+    Dock {
+        #[command(subcommand)]
+        cmd: gila_dock::DockCmd,
     },
     /// Jupyter notebook tooling (compiled with `--features jupyter`): execute
     /// notebooks and own the notebook-server lifecycle. Compiled out by

@@ -50,7 +50,9 @@ Phase 1:
   surface-selection point (`run_chat`) is **private**.
 - `RichSurface` is `pub(crate)` and gated behind the **off-by-default**
   `rich-tui` cargo feature, which gila's `newt-tui` dependency does not enable —
-  so `RichSurface` is not even compiled into gila today.
+  so `RichSurface` is not even compiled into gila today. (Since #108 gila turns
+  the feature on, because a remote prompt can wake only that input line. The
+  type is still private, so the rest of this decision holds.)
 
 Embedding it would require a new public surface-injection entrypoint in newt-tui
 **and** enabling/gating the `rich-tui` feature — a behavioral newt change. We
