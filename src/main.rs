@@ -1321,19 +1321,28 @@ fn run_monitor(
     result
 }
 
-/// `gila matrix` — print the scaffold notice, or (`--mock`) open the FleetView
-/// dashboard.
-///
-/// Bare `gila matrix` runs under the same inherited object-capability identity
-/// as newt: it surfaces where the operator key lives ([`matrix_report`], pure +
-/// unit-tested) and returns. `--mock` hands off to the full-screen dashboard
-/// loop over the canned [`FleetModel::mock`] roster.
+/// `gila matrix` — watch the helper agents of every open session, or (`--mock`)
+/// a canned roster. Without a terminal it prints what it would show.
 fn run_matrix(mock: bool) -> anyhow::Result<()> {
-    if !mock {
-        print!("{}", matrix_report(newt_identity::default_key_path()));
-        return Ok(());
+    use std::io::IsTerminal;
+
+    if mock {
+        return run_fleet_dashboard(FleetModel::mock(), None);
     }
-    run_fleet_dashboard(FleetModel::mock())
+    let root = gilamonster_agent::gila_home()?.join("helpers");
+    let model = FleetModel::helpers(&helpers::sessions(&root), helpers::now());
+    if io::stdout().is_terminal() {
+        return run_fleet_dashboard(model, Some(&root));
+    }
+    print!("{}", matrix_report(newt_identity::default_key_path()));
+    println!("\nHelpers in open sessions:");
+    for phase in model.phases() {
+        for agent in &phase.agents {
+            let state = agent.state.label();
+            println!("{}  {}  {state}  {}", phase.name, agent.model, agent.label);
+        }
+    }
+    Ok(())
 }
 
 /// The live FleetView dashboard loop (binary-owned, the by-design-uncovered tty
@@ -1343,11 +1352,14 @@ fn run_matrix(mock: bool) -> anyhow::Result<()> {
 /// [`TerminalGuard`] so it is **always** restored (clean exit, error, or panic
 /// mid-render), then draws the dashboard each frame via the tested
 /// [`render_fleet_frame`] and folds each key press through the tested
-/// [`FleetModel::apply_key`] navigation state machine (↑↓ select, →/Enter drill
-/// in, Esc/← back, `f` freeze, `q`/`Ctrl-C` quit). All render/layout/navigation
-/// logic lives in the tested `fleet.rs`; this function only wires it to a real
-/// terminal — the same carve-out `run_cowork` uses.
-fn run_fleet_dashboard(mut model: FleetModel) -> anyhow::Result<()> {
+/// [`FleetModel::apply_key`] navigation state machine. With `live`, the folder
+/// helpers are kept in, it reads them again twice a second. All
+/// render/layout/navigation logic lives in the tested `fleet.rs`; this function
+/// only wires it to a real terminal — the same carve-out `run_cowork` uses.
+fn run_fleet_dashboard(
+    mut model: FleetModel,
+    live: Option<&std::path::Path>,
+) -> anyhow::Result<()> {
     use crossterm::event::{self, Event, KeyEventKind};
     use ratatui::backend::CrosstermBackend;
     use ratatui::Terminal;
@@ -1359,15 +1371,38 @@ fn run_fleet_dashboard(mut model: FleetModel) -> anyhow::Result<()> {
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
 
     let loop_result: anyhow::Result<()> = (|| {
+        let mut read = std::time::Instant::now();
         loop {
+            if let Some(root) = live {
+                if !model.frozen() && read.elapsed() >= Duration::from_millis(500) {
+                    model.update(FleetModel::helpers(
+                        &helpers::sessions(root),
+                        helpers::now(),
+                    ));
+                    read = std::time::Instant::now();
+                }
+                if let Some(helper) = model.open_helper().filter(|_| !model.frozen()) {
+                    let output = helpers::output_of(helper, 64 * 1024).unwrap_or_default();
+                    model.set_output(output);
+                }
+            }
             terminal.draw(|f| render_fleet_frame(&model, f))?;
 
             // Block until a key (short timeout keeps resize redraws responsive),
             // then fold it through the navigation state machine.
             if event::poll(Duration::from_millis(100))? {
                 if let Event::Key(key) = event::read()? {
-                    if key.kind != KeyEventKind::Release && model.apply_key(key) == Step::Quit {
-                        break;
+                    if key.kind == KeyEventKind::Release {
+                        continue;
+                    }
+                    match model.apply_key(key) {
+                        Step::Quit => break,
+                        Step::Stop(helper) => {
+                            if let Err(error) = helpers::request_stop(&helper) {
+                                model.set_notice(format!("couldn't stop it: {error:#}"));
+                            }
+                        }
+                        Step::Continue => {}
                     }
                 }
             }

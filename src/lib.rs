@@ -217,11 +217,8 @@ pub enum Command {
     },
     /// The multi-agent matrix — the **FleetView** crew-monitor dashboard.
     ///
-    /// With `--mock` it opens the full-screen FleetView dashboard over a canned
-    /// demo roster (Phase 1: the standalone surface, no live crew yet — see
-    /// [`fleet`] and `docs/decisions/fleetview_full_screen_dashboard.md`). Bare
-    /// `gila matrix` prints the scaffold notice (a side-effect-free path that
-    /// never surprises the operator with an alternate screen).
+    /// Shows the helper agents of every open `gila code` session: their state,
+    /// how long they have run and what they print. Press x to stop one.
     Matrix {
         /// Open the FleetView dashboard over the canned demo roster.
         #[arg(long)]
@@ -715,8 +712,8 @@ pub fn matrix_report<E>(key_path: Result<PathBuf, E>) -> String {
     out.push('\n');
     out.push_str(
         "gilamonster matrix — the multi-agent extension layer.\n\n\
-         FleetView, the live crew-monitor dashboard, is landing here (Phase 1).\n\
-         Preview the dashboard now:  gila matrix --mock\n\n\
+         In a terminal this opens FleetView, a live view of your helper agents.\n\
+         See it with made-up agents:  gila matrix --mock\n\n\
          It composes newt airframes over the agent-mesh airspace, under one\n\
          attenuation-only capability model, with drake lifecycle + orchestration.\n",
     );

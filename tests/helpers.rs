@@ -259,6 +259,66 @@ fn stopping_a_helper_ends_every_process_it_started() {
     assert_gone(&pids);
 }
 
+/// FleetView runs in a process of its own (#122).
+#[test]
+fn a_helper_can_be_watched_and_stopped_from_another_process() {
+    use gilamonster_agent::helpers::{output_of, request_stop, sessions, State};
+
+    let lab = Lab::new();
+    let root = lab.path("home/helpers");
+    let mut server = lab.server();
+    let tree = server.start(&format!("echo looking\n{LONG_TASK}"));
+    let pids = lab.pids();
+    let seen = sessions(&root);
+    assert_eq!(seen.len(), 1);
+    assert!(seen[0].repository.ends_with("repo"));
+    assert_eq!(seen[0].helpers[0].status.state, State::Running);
+    let dir = tree.parent().unwrap();
+    assert_eq!(output_of(dir, 100).unwrap(), "looking\n");
+
+    request_stop(dir).unwrap();
+    assert_gone(&pids);
+    let status = server.wait("h1");
+    assert_eq!(status["helper"]["state"], "stopped", "{status:#}");
+    assert_eq!(sessions(&root)[0].helpers[0].status.state, State::Stopped);
+
+    drop(server);
+    assert!(sessions(&root).is_empty(), "the session has ended");
+}
+
+/// Its status file still says "running", and must not be believed.
+#[test]
+fn a_crash_leaves_nothing_that_says_running() {
+    use gilamonster_agent::helpers::{sessions, State};
+
+    let lab = Lab::new();
+    let root = lab.path("home/helpers");
+    let mut server = lab.server();
+    let tree = server.start(LONG_TASK);
+    let pids = lab.pids();
+    let dir = tree.parent().unwrap();
+    let parent = Command::new("ps")
+        .args(["-o", "ppid=", "-p", &pids[0]])
+        .output()
+        .unwrap();
+    let watcher = String::from_utf8(parent.stdout).unwrap();
+    for pid in [watcher.trim(), &pids[0], &pids[1]] {
+        let killed = Command::new("kill").args(["-9", pid]).status().unwrap();
+        assert!(killed.success());
+    }
+    let started = Instant::now();
+    while sessions(&root)[0].helpers[0].status.state == State::Running {
+        assert!(started.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let status = std::fs::read_to_string(dir.join("status.json")).unwrap();
+    assert!(status.contains("running"), "{status}");
+
+    server.child.kill().unwrap();
+    server.child.wait().unwrap();
+    assert!(sessions(&root).is_empty());
+}
+
 /// newt kills its MCP servers without warning when the session ends.
 #[test]
 fn killing_the_server_ends_its_helpers() {
