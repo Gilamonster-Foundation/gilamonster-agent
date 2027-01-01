@@ -35,6 +35,7 @@ pub mod cockpit;
 pub mod cockpit_app;
 pub mod cowork;
 pub mod delegate;
+pub mod display;
 pub mod fleet;
 pub mod follow;
 pub mod gila_board;
@@ -191,6 +192,20 @@ pub enum Command {
         /// Open the FleetView dashboard over the canned demo roster.
         #[arg(long)]
         mock: bool,
+    },
+    /// Watch this machine on a full screen, drawn from a display file.
+    ///
+    /// Press q or Esc to leave.
+    Monitor {
+        /// A display file to show instead of the built-in Summary.
+        #[arg(long, value_name = "FILE")]
+        display: Option<PathBuf>,
+        /// Show five made-up machines instead of this one.
+        #[arg(long)]
+        replay: bool,
+        /// Print one screen of this size as text and exit.
+        #[arg(long, value_name = "COLUMNSxROWS", value_parser = display::parse_size)]
+        print: Option<(u16, u16)>,
     },
     /// Open the **cockpit** — the tmux-semantics multiplexer: tabs + panes with
     /// prefix keybindings (`Ctrl+B c` new chat tab, `Ctrl+B "` shell pane, arrows

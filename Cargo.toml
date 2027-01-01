@@ -108,6 +108,13 @@ tempfile = "3"
 # Pinned to the same versions newt-tui resolves (it pulls them transitively) so
 # the two halves agree on the crossterm backend types.
 ratatui = "0.29"
+# Graphs for monitoring displays (#110), and the local machine's readings. newt
+# already brings in newtui.
+newtui = "0.2.1"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk", "network"] }
+# Names the field that is wrong in a display file.
+serde_path_to_error = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 crossterm = "0.28"
 # --- PTY-hosted shell pane (#10, Tier B part 2) -------------------------------
 # There is no pseudo-terminal in std and crossterm/ratatui only own the *host*
