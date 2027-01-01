@@ -16,12 +16,14 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::layout::Rect;
 
 use crate::authority::PaneKind;
 use crate::cockpit::{Cockpit, Effect, PaneToken};
+use crate::docked::{DockPane, Hub};
 use crate::keys::{self, Action, KeyCombo, KeyDispatcher, KeyDisposition};
 use crate::pane_backend::{ChatPaneBackend, FailedPaneBackend, PaneBackend, PtyPaneBackend};
 
@@ -141,6 +143,15 @@ impl CockpitApp {
         let backend = app.make_chat(PaneKind::Companion);
         app.backends.insert(token, backend);
         app
+    }
+
+    /// Open a tab that shows every docked host, one pane each (#109).
+    pub fn open_docked(&mut self, hub: Arc<Hub>) {
+        let tokens = self.cockpit.open_docked_tab(hub.hosts().len());
+        for (at, token) in tokens.into_iter().enumerate() {
+            let pane = DockPane::new(hub.clone(), at);
+            self.backends.insert(token, Box::new(pane));
+        }
     }
 
     // ── accessors the raw loop renders from ─────────────────────────────────

@@ -37,6 +37,7 @@ pub mod cockpit_app;
 pub mod cowork;
 pub mod delegate;
 pub mod display;
+pub mod docked;
 pub mod fleet;
 pub mod follow;
 pub mod gila_board;
@@ -225,6 +226,10 @@ pub enum Command {
         /// Open the FleetView dashboard over the canned demo roster.
         #[arg(long)]
         mock: bool,
+        /// Also show the sessions of this machine, by the address `/dock server`
+        /// prints there. Repeat it for more machines.
+        #[arg(long, value_name = "KEY@IP:PORT", conflicts_with = "mock")]
+        dock: Vec<String>,
     },
     /// Watch this machine on a full screen, drawn from a display file.
     ///
@@ -267,6 +272,10 @@ pub enum Command {
     Cockpit {
         /// Optional working path the cockpit session runs against.
         path: Option<PathBuf>,
+        /// Open a pane for the sessions of this machine, by the address
+        /// `/dock server` prints there. Repeat it for more machines.
+        #[arg(long, value_name = "KEY@IP:PORT")]
+        dock: Vec<String>,
     },
     /// Run one question through a **LangChain** `LLMChain` (system frame +
     /// human template) against the configured newt backend — the LangChain
@@ -840,13 +849,25 @@ mod tests {
     #[test]
     fn matrix_subcommand_parses() {
         let cli = Cli::parse_from(["gila", "matrix"]);
-        assert_eq!(cli.effective_command(), Command::Matrix { mock: false });
+        assert_eq!(
+            cli.effective_command(),
+            Command::Matrix {
+                mock: false,
+                dock: Vec::new()
+            }
+        );
     }
 
     #[test]
     fn matrix_mock_flag_parses() {
         let cli = Cli::parse_from(["gila", "matrix", "--mock"]);
-        assert_eq!(cli.effective_command(), Command::Matrix { mock: true });
+        assert_eq!(
+            cli.effective_command(),
+            Command::Matrix {
+                mock: true,
+                dock: Vec::new()
+            }
+        );
     }
 
     #[test]
@@ -945,14 +966,24 @@ mod tests {
     fn cockpit_subcommand_parses() {
         assert_eq!(
             Cli::parse_from(["gila", "cockpit"]).effective_command(),
-            Command::Cockpit { path: None }
+            Command::Cockpit {
+                path: None,
+                dock: Vec::new()
+            }
         );
         assert_eq!(
             Cli::parse_from(["gila", "cockpit", "/tmp/p"]).effective_command(),
             Command::Cockpit {
-                path: Some(PathBuf::from("/tmp/p"))
+                path: Some(PathBuf::from("/tmp/p")),
+                dock: Vec::new()
             }
         );
+        let Command::Cockpit { dock, .. } =
+            Cli::parse_from(["gila", "cockpit", "--dock", "a", "--dock", "b"]).effective_command()
+        else {
+            panic!("expected the cockpit");
+        };
+        assert_eq!(dock, ["a", "b"]);
     }
 
     #[test]

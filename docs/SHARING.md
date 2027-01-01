@@ -23,6 +23,27 @@ Only your own devices can connect, which each proves with your operator key:
 
 `/dock view` shows the conversation and `/dock send <prompt>` sends a prompt. `/dock stop` ends sharing. Only the current session is shared, not your other conversations.
 
+## Watch several machines
+
+One gila can show the sessions of several machines side by side:
+
+1. Share a session on each machine with `/dock server`.
+2. Approve each of them here: `gila dock approve <key> --name desk --allow-prompts`. Without `--allow-prompts` you can only read.
+3. `gila dock key` shows the key of this gila. Approve it once per machine, there.
+4. Open them, with one `--dock` for each address:
+
+   ```bash
+   gila cockpit --dock <key>@<ip>:<port> --dock <key>@<ip>:<port>
+   ```
+
+Each machine gets a pane. Type a prompt and press Enter to send it to the session on screen. PageUp and PageDown scroll. If a machine shares more than one open session, Tab shows the next one.
+
+`gila matrix` takes the same `--dock` addresses and lists the sessions beside your helpers, for reading.
+
+A machine that stops answering is marked offline with the time it last answered. What you see of it is from then. gila keeps trying it. When you revoke a machine with `gila dock revoke`, its pane closes.
+
+Only one gila on a machine can dock others at a time. A phone isn't passed on: it connects to each machine itself.
+
 ## What a device may do
 
 | Approval | Read the session | Send prompts |

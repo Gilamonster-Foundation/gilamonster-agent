@@ -14,6 +14,7 @@
 //! |---|---|---|
 //! | [`ChatPaneBackend`] | a `TurnDriver` chat pane | minted **only** via [`authority::driver_config`](crate::authority::driver_config), clamped by [`PaneKind`] |
 //! | [`PtyPaneBackend`] | the human's `$SHELL` on a pty | none |
+//! | [`DockPane`](crate::docked::DockPane) | a session of another machine | none here, that machine runs it |
 //! | [`FailedPaneBackend`] | an error message | none, inert text |
 //!
 //! A failed pane is a backend, not an error return. A shell pane whose program
