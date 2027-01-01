@@ -1,0 +1,69 @@
+{
+  "format": "gila-display/1",
+  "title": "Summary",
+  "show": {"fit": [
+    {
+      "min_width": 96,
+      "min_height": 36,
+      "min_height_per_host": 8,
+      "show": {"rows": [
+        {"each_host": {"height": 6, "show": {"box": {
+          "title": "{host} {clock} {state} | CPU:{cpu.percent} | MEM:{memory.percent} | TX:{network.sent} RX:{network.received}",
+          "color": "blue",
+          "show": {"columns": [
+            {"box": {"title": "CPU {cpu.percent} {cpu.celsius}", "color": "cyan",
+              "show": {"graph": {"data": "cpu.percent"}}}},
+            {"box": {"title": "MEM {memory.percent} {memory.used}/{memory.total}", "color": "yellow",
+              "show": {"graph": {"data": "memory.percent"}}}},
+            {"box": {"title": "NET TX:{network.sent} RX:{network.received}", "color": "green",
+              "show": {"mirror": {"up": "network.sent", "down": "network.received"}}}},
+            {"when": {"has": "gpu.percent", "show": {"box": {"title": "GPU {gpu.percent} {gpu.celsius}", "color": "magenta",
+              "show": {"mirror": {"up": "gpu.percent", "down": "gpu.memory_percent"}}}}}},
+            {"box": {"title": "{processes.count} processes", "color": "gray",
+              "show": {"processes": {}}}}
+          ]}
+        }}}},
+        {"fixed": {"size": 6, "show": {"columns": [
+          {"fixed": {"size": 14, "show": {"box": {"title": "Monty", "color": "green", "show": {"portrait": {}}}}}},
+          {"text": ""}
+        ]}}}
+      ]}
+    },
+    {
+      "min_width": 96,
+      "min_height_per_host": 6,
+      "show": {"each_host": {"height": 6, "show": {"box": {
+        "title": "{host} {clock} {state} | CPU:{cpu.percent} | MEM:{memory.percent} | TX:{network.sent} RX:{network.received}",
+        "color": "blue",
+        "show": {"columns": [
+          {"box": {"title": "CPU {cpu.percent} {cpu.celsius}", "color": "cyan",
+            "show": {"graph": {"data": "cpu.percent"}}}},
+          {"box": {"title": "MEM {memory.percent} {memory.used}/{memory.total}", "color": "yellow",
+            "show": {"graph": {"data": "memory.percent"}}}},
+          {"box": {"title": "NET TX:{network.sent} RX:{network.received}", "color": "green",
+            "show": {"mirror": {"up": "network.sent", "down": "network.received"}}}},
+          {"when": {"has": "gpu.percent", "show": {"box": {"title": "GPU {gpu.percent} {gpu.celsius}", "color": "magenta",
+            "show": {"mirror": {"up": "gpu.percent", "down": "gpu.memory_percent"}}}}}},
+          {"box": {"title": "{processes.count} processes", "color": "gray",
+            "show": {"processes": {}}}}
+        ]}
+      }}}}
+    },
+    {
+      "min_width": 58,
+      "min_height_per_host": 2,
+      "show": {"each_host": {"height": 2, "show": {"rows": [
+        {"text": "{host}  {clock}  {state}  CPU {cpu.percent}  MEM {memory.percent}  Disk {disk.percent}"},
+        {"columns": [
+          {"fixed": {"size": 18, "show": {"meter": {"label": "CPU", "data": "cpu.percent"}}}},
+          {"fixed": {"size": 18, "show": {"meter": {"label": "MEM", "data": "memory.percent"}}}},
+          {"text": "  TX {network.sent}  RX {network.received}  GPU {gpu.percent}"}
+        ]}
+      ]}}}
+    },
+    {
+      "show": {"each_host": {"height": 1, "show":
+        {"text": "{host} {state} CPU {cpu.percent} MEM {memory.percent}"}}}
+    }
+  ]}
+}

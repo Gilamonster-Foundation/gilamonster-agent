@@ -22,10 +22,12 @@ use gilamonster_agent::fleet::{render_fleet_frame, FleetModel, Step};
 use gilamonster_agent::follow::{
     config_from_backend, drive_comment, follow_tick, FollowTick, ObservationChannel, TypescriptTail,
 };
+use gilamonster_agent::helpers::Helpers;
 use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_skill_name};
+use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
-    capabilities, code_path, follow_no_target_report, follow_target, launch, matrix_report, solve,
-    CapabilitiesCmd, Cli, Command,
+    capabilities, code_path, follow_no_target_report, follow_target, helper_server, helpers,
+    launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli, Command,
 };
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
@@ -156,6 +158,11 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // path + roster are unit-tested in `fleet.rs`; this arm owns only the raw
         // terminal loop (the by-design-uncovered tty surface) and the print.
         Command::Matrix { mock } => run_matrix(mock),
+        Command::Monitor {
+            display,
+            replay,
+            print,
+        } => run_monitor(display.as_deref(), replay, print),
         // Cockpit: the tmux-semantics multiplexer. This first slice renders the
         // tab/pane layout (composing cockpit.rs + layout.rs) and drives it with
         // the keys.rs prefix dispatcher; live per-pane drivers + the ambient
@@ -563,6 +570,18 @@ async fn run(command: Command, prepared_solve: Option<solve::PreparedSolve>) -> 
         // Jupyter notebook tooling — compiled out unless `--features jupyter`.
         #[cfg(feature = "jupyter")]
         Command::Jupyter { action } => run_jupyter(action).await,
+        Command::HelperServer {
+            config,
+            config_dir,
+            workspace,
+        } => {
+            let mut helpers = helpers::find_newt().and_then(|newt| {
+                let root = gilamonster_agent::gila_home()?.join("helpers");
+                Helpers::new(&root, &workspace, newt, config, config_dir)
+            });
+            mcp_server::serve(&mut helpers, io::stdin().lock(), io::stdout().lock())
+        }
+        Command::HelperRun { dir } => helpers::supervise(&dir),
         Command::External(args) => run_delegate(&args),
     }
 }
@@ -1138,6 +1157,75 @@ fn run_cockpit(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     loop_result
 }
 
+/// Show a display full-screen, or print it once.
+fn run_monitor(
+    file: Option<&std::path::Path>,
+    replay: bool,
+    print: Option<(u16, u16)>,
+) -> anyhow::Result<()> {
+    use anyhow::Context;
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+    use gilamonster_agent::display::{data, render, Display, SUMMARY};
+    use ratatui::backend::CrosstermBackend;
+    use ratatui::Terminal;
+
+    let display = match file {
+        Some(file) => std::fs::read_to_string(file)
+            .map_err(anyhow::Error::from)
+            .and_then(|text| Display::parse(&text))
+            .with_context(|| format!("can't show {}", file.display()))?,
+        None => Display::parse(SUMMARY)?,
+    };
+    let mut local = (!replay).then(data::Local::default);
+    let mut hosts = match &mut local {
+        Some(local) => {
+            let mut host = data::Host::new(data::Local::name());
+            host.push(local.sample());
+            vec![host]
+        }
+        None => data::replay(),
+    };
+    if let Some((width, height)) = print {
+        if let Some(local) = &mut local {
+            // CPU and network use need a second reading.
+            std::thread::sleep(Duration::from_secs(1));
+            hosts[0].push(local.sample());
+        }
+        let text = render::to_text(&display, &hosts, data::now(), width, height);
+        print!("{text}");
+        return Ok(());
+    }
+
+    setup_terminal()?;
+    let mut guard = TerminalGuard::new(restore_terminal);
+    let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
+    let mut sampled = std::time::Instant::now();
+    let result: anyhow::Result<()> = (|| loop {
+        if let Some(local) = &mut local {
+            if sampled.elapsed() >= Duration::from_secs(1) {
+                sampled = std::time::Instant::now();
+                hosts[0].push(local.sample());
+            }
+        }
+        terminal.draw(|frame| {
+            let area = frame.area();
+            render::render(&display, &hosts, data::now(), area, frame.buffer_mut());
+        })?;
+        if event::poll(Duration::from_millis(250))? {
+            if let Event::Key(key) = event::read()? {
+                let quit = matches!(key.code, KeyCode::Char('q') | KeyCode::Esc)
+                    || (key.code == KeyCode::Char('c')
+                        && key.modifiers.contains(KeyModifiers::CONTROL));
+                if quit && key.kind != KeyEventKind::Release {
+                    return Ok(());
+                }
+            }
+        }
+    })();
+    guard.restore();
+    result
+}
+
 /// `gila matrix` — print the scaffold notice, or (`--mock`) open the FleetView
 /// dashboard.
 ///
@@ -1483,17 +1571,11 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
     let base = gilamonster_agent::resolve_config()?;
     let composed = compose_hotseat_config(base, &skill);
 
-    // Serialize the composed config to a per-session file and point newt at it
-    // via $NEWT_CONFIG (its highest-precedence config source). Keyed on the PID
-    // so concurrent hotseat sessions don't collide.
-    let session_path =
-        std::env::temp_dir().join(format!("gila-hotseat-{}.toml", std::process::id()));
-    let toml = toml::to_string(&composed)
-        .map_err(|e| anyhow::anyhow!("failed to serialize hotseat session config: {e}"))?;
-    std::fs::write(&session_path, toml).map_err(|e| {
-        anyhow::anyhow!("failed to write hotseat session config {session_path:?}: {e}")
-    })?;
-    std::env::set_var("NEWT_CONFIG", &session_path);
+    // Write the composed config to a per-session file and point newt at it via
+    // $NEWT_CONFIG (its highest-precedence config source). `session` has to
+    // outlive the TUI: dropping it removes the file.
+    let session = SessionConfig::write(&composed, operator_cards_dir().as_deref())?;
+    std::env::set_var("NEWT_CONFIG", session.path());
 
     print!("{}", hotseat_notice(&skill));
 
@@ -1514,20 +1596,43 @@ fn run_hotseat(path: Option<std::path::PathBuf>, skill: Option<String>) -> anyho
 /// config write + TUI launch are the by-design-uncovered surface (real tty +
 /// filesystem), mirroring `run_hotseat` / `run_cowork`.
 fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
-    let entries = capabilities::agent_mcp_entries();
-    if entries.is_empty() {
-        return newt_tui::run_code(code_path(&path), false, None, None, None, None);
-    }
+    let mut entries = capabilities::agent_mcp_entries();
     let mounted = entries.len();
+    let workspace = match &path {
+        Some(path) => path.clone(),
+        None => std::env::current_dir()?,
+    };
+    let helpers = helpers::check(&workspace);
+    if let Err(reason) = &helpers {
+        eprintln!("→ gila: no helper agents in this session: {reason:#}");
+        if entries.is_empty() {
+            return newt_tui::run_code(code_path(&path), false, None, None, None, None);
+        }
+    }
     let base = gilamonster_agent::resolve_config()?;
-    let composed = capabilities::compose_agent_mcp(base, entries);
-    let session_path = std::env::temp_dir().join(format!("gila-caps-{}.toml", std::process::id()));
-    let toml = toml::to_string(&composed)
-        .map_err(|e| anyhow::anyhow!("failed to serialize capability session config: {e}"))?;
-    std::fs::write(&session_path, toml).map_err(|e| {
-        anyhow::anyhow!("failed to write capability session config {session_path:?}: {e}")
-    })?;
-    std::env::set_var("NEWT_CONFIG", &session_path);
-    eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
+    let cards = operator_cards_dir();
+    // Helpers run on the operator's config, without the tools added here. Both
+    // places are arguments, because newt strips its own settings from the
+    // environment of the servers it starts.
+    let for_helpers = match helpers {
+        Ok(()) => Some(SessionConfig::write(&base, cards.as_deref())?),
+        Err(_) => None,
+    };
+    if let Some(config) = &for_helpers {
+        let config_dir = std::env::var_os(newt_core::config::NEWT_CONFIG_DIR_ENV)
+            .filter(|dir| !dir.is_empty())
+            .map(std::path::PathBuf::from);
+        entries.push(helper_server::mcp_entry(
+            &workspace,
+            &config.path(),
+            config_dir.as_deref(),
+        )?);
+    }
+    let config = capabilities::compose_agent_mcp(base, entries);
+    let session = SessionConfig::write(&config, cards.as_deref())?;
+    std::env::set_var("NEWT_CONFIG", session.path());
+    if mounted > 0 {
+        eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
+    }
     newt_tui::run_code(code_path(&path), false, None, None, None, None)
 }
