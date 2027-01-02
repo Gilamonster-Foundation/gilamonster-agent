@@ -19,6 +19,9 @@ v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gil
   newt helper, which works in its own Git worktree and is confined by
   agent-bridle. `gila matrix` shows the helpers of every open session, what they
   print, and stops one with `x`. See [docs/HELPERS.md](docs/HELPERS.md).
+- **Shepherded plans** (#138): with `/flock shepherd on`, a plan approved in Plan
+  mode goes to newt members, each confined in its own worktree and reviewed. See
+  [docs/HELPERS.md](docs/HELPERS.md).
 - **`bash` on every platform** (#107): release packages carry Brush, which
   `gila code` and `gila hotseat` give the model as `bash`. Set
   `GILA_BASH=system` to use your own.

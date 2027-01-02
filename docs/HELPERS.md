@@ -53,4 +53,20 @@ Helpers stop when your session ends. Their files stay in
 
 After deleting a session folder, run `git worktree prune` in the repository.
 
+## Shepherd a whole plan
+
+gila can also hand each step of a plan to a helper, called a member, and have a
+second one review it:
+
+1. `/flock shepherd on`
+2. `/mode plan`, then describe the work.
+3. Approve the plan.
+
+Each member works in its own worktree, confined by newt, and newt runs each
+step's checks. Accepted steps land on a new branch, not in your checkout. A plan
+agreed in an ordinary chat isn't shepherded: gila does that work itself.
+
+This needs a newt that has `newt member-check`. Without one, `gila code` says so
+when it starts.
+
 _Model: claude-opus-5-6 | Harness: Claude Code | Operator: Shawn Hartsock | Date: 2027-01-01_

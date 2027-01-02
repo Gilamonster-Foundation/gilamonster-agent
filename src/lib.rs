@@ -82,6 +82,7 @@ pub mod launch;
 pub mod layout;
 pub mod manifest;
 pub mod mcp_server;
+pub mod members;
 pub mod pane_backend;
 pub mod pty;
 #[cfg(feature = "python-bridge")]
