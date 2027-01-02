@@ -1,10 +1,10 @@
 //! The cockpit state model (#54, cockpit design phase 4, ratchet 2).
 //!
 //! `Cockpit` is the **pure** heart of the tmux-semantics multiplexer: tabs, each
-//! holding a [`LayoutTree`](crate::layout::LayoutTree) of panes, a focused pane,
+//! holding a [`LayoutTree`](layout::LayoutTree) of panes, a focused pane,
 //! and per-pane [`role`](PaneRole). It composes the three modules the earlier
-//! v0.3.x ratchets built, [`keys`](crate::keys) (the prefix dispatcher produces
-//! [`Action`]s), [`layout`](crate::layout) (pane geometry), and
+//! v0.3.x ratchets built, [`keys`](keys) (the prefix dispatcher produces
+//! [`Action`]s), [`layout`](layout) (pane geometry), and
 //! [`authority`](crate::authority) (a chat pane's caveat posture), with **no**
 //! terminal I/O and **no** live drivers, so the whole state machine is
 //! unit-tested. The raw render loop (ratchet 3) owns the ratatui frame, the
@@ -20,11 +20,17 @@
 //! non-`Clone` `PtyWriter`) and the behavioral regression test land with the
 //! real PTY in ratchet 3; this is the first of the design's "three ways".
 
+pub mod cockpit_app;
+pub mod keys;
+pub mod layout;
+pub mod pane_backend;
+pub mod pty;
+
 use std::collections::HashMap;
 
 use crate::authority::PaneKind;
-use crate::keys::{Action, Dir as KeyDir};
-use crate::layout::{Axis, Dir, LayoutTree, PaneId, Rect};
+use keys::{Action, Dir as KeyDir};
+use layout::{Axis, Dir, LayoutTree, PaneId, Rect};
 
 /// What a pane *is*. Only a [`Chat`](PaneRole::Chat) pane has a driver (and thus
 /// an authority posture); a [`Shell`](PaneRole::Shell) pane is the user's real
@@ -425,7 +431,7 @@ impl Cockpit {
     }
 }
 
-/// Map a [`keys::Dir`](crate::keys::Dir) to a [`layout::Dir`](crate::layout::Dir).
+/// Map a [`keys::Dir`](keys::Dir) to a [`layout::Dir`](layout::Dir).
 fn map_dir(d: KeyDir) -> Dir {
     match d {
         KeyDir::Left => Dir::Left,
@@ -437,7 +443,7 @@ fn map_dir(d: KeyDir) -> Dir {
 
 // ── rendering + key routing (the raw loop's testable helpers) ───────────────
 
-use crate::keys::{KeyCombo, KeyDispatcher, KeyDisposition};
+use keys::{KeyCombo, KeyDispatcher, KeyDisposition};
 
 /// What the cockpit raw loop should do with one key. Pure so the routing is
 /// tested off the terminal loop (mirrors `cowork`'s `route_key`).
@@ -699,7 +705,7 @@ mod tests {
 
     #[test]
     fn route_ctrl_q_quits_and_prefix_binding_acts() {
-        use crate::keys::{KeyCombo, KeyDispatcher};
+        use keys::{KeyCombo, KeyDispatcher};
         let mut d = KeyDispatcher::default();
         let now = std::time::Instant::now();
         // Ctrl+Q from Root quits.
