@@ -17,11 +17,9 @@ use super::process::*;
 use super::registry::*;
 use super::serde_compat::*;
 use super::server::*;
-#[cfg(windows)]
-use super::windows::*;
 
 #[cfg(windows)]
-mod windows_private {
+pub(crate) mod windows_private {
     use std::ffi::c_void;
     use std::fs::File;
     use std::io;

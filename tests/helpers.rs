@@ -232,14 +232,15 @@ fn a_helper_changes_only_its_own_copy_and_its_work_can_be_applied() {
 }
 
 #[test]
-fn gilas_own_authority_never_reaches_a_helper() {
+fn gilas_own_authority_and_name_never_reach_a_helper() {
     let lab = Lab::new();
     let mut server = lab.server();
     server.start("true");
     server.wait("h1");
     let env = std::fs::read_to_string(lab.path("env")).unwrap();
     assert!(env.contains("RECORD="), "{env}");
-    for name in newt_core::agentic::CHILD_STRIPPED_AUTHORITY_ENV {
+    let authority = newt_core::agentic::CHILD_STRIPPED_AUTHORITY_ENV.iter();
+    for name in authority.chain(&gilamonster_agent::brand::SETTINGS) {
         assert!(!env.contains(&format!("\n{name}=")), "{name} in {env}");
     }
 }

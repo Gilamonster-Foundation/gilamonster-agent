@@ -10,7 +10,7 @@ cockpit milestones continue inside 0.4.x.
 
 ## Unreleased — v0.6.0
 
-Requires Rust 1.98 to build. Runs on newt `eab53bc2`, which has changes that
+Requires Rust 1.98 to build. Runs on newt `299553bb`, which has changes that
 v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gilamonster-agent/issues/103).
 
 ### Added
@@ -46,6 +46,13 @@ v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gil
 - `gila hotseat` names the command that turns read-only protection on:
   `/settings posture hotseat` (#119). **0.5.0 names `/mode hotseat`, which newt
   rejects, so protection stays off there.**
+- `gila code` and `gila hotseat` show gila's name, version and logo in the header.
+  It said "Newt" with newt's version, and release packages had newt's logo.
+- Long sessions are shortened by a small model on this machine's CPU, as in newt.
+  gila always used the session's own model, which could stall a turn. Get the
+  small one once with `newt models pull`.
+- Scrolling back in `gila code` and `gila hotseat` shows the session's history.
+  The header appeared in the middle of older output.
 - What a turn prints stays in its pane in `gila cowork` and `gila cockpit`
   (#117).
 - Model cards in your newt settings apply in gila sessions (#120).

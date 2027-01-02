@@ -642,12 +642,12 @@ pub(crate) fn instance_id_to_hex(instance_id: &[u8; 16]) -> String {
 #[derive(Debug)]
 pub(crate) struct InstanceArtifacts {
     instance_id: [u8; 16],
-    instance_dir: PathBuf,
+    pub(crate) instance_dir: PathBuf,
     instance_identity: OwnedFileIdentity,
-    runtime_dir: PathBuf,
-    token_file: PathBuf,
+    pub(crate) runtime_dir: PathBuf,
+    pub(crate) token_file: PathBuf,
     token_handle: std::sync::Mutex<Option<fs::File>>,
-    config_file: PathBuf,
+    pub(crate) config_file: PathBuf,
     config_handle: std::sync::Mutex<Option<fs::File>>,
     runtime_relative: String,
 }
@@ -1267,7 +1267,7 @@ pub(crate) fn remove_private_tree(
 }
 
 #[cfg(windows)]
-struct WindowsOwnedInstanceTree {
+pub(crate) struct WindowsOwnedInstanceTree {
     root: fs::File,
     runtime: Option<fs::File>,
     runtime_files: Vec<fs::File>,
@@ -1500,7 +1500,7 @@ impl InstanceArtifacts {
         }
     }
 
-    fn cleanup_all(&self) -> Result<()> {
+    pub(crate) fn cleanup_all(&self) -> Result<()> {
         let mut errors = Vec::new();
         for (slot, description) in [
             (&self.token_handle, "Jupyter token file"),
