@@ -68,7 +68,9 @@ required-features = ["jupyter-test-fixture"]
 # leaves it waiting for a key press at the host.
 # `live-spill` lets the session scroll its own history. Without it the terminal
 # scrolls, and shows the pinned header in the middle of older output.
-newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["live-spill", "mesh", "rich-tui"] }
+# `embedded` shortens a long session with a small model on this machine's CPU.
+# Without it that work goes to the session's own model and can stall a turn.
+newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["embedded", "live-spill", "mesh", "rich-tui"] }
 # The cowork foundation (newt PR #310 / issue #308): the redaction-gated
 # `ShellObservation` seam, the non-blocking `TurnDriver` (submit_observation /
 # submit / poll / cancel), and `transcript_lines`. `gila follow` consumes these
@@ -76,7 +78,7 @@ newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev =
 # built once in newt-core, gila only feeds it. The attenuation-only `Caveats`
 # lattice (re-exported from newt-core) is what clamps follow to a read-only
 # posture. Same pinned rev as the rest of the airframe.
-newt-core = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["markdown"] }
+newt-core = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["ast", "markdown"] }
 # The object-capability identity layer — signed, attenuation-only AgentKey
 # caveats. Shared with newt so the whole matrix runs under one capability model.
 newt-identity = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false }

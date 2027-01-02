@@ -48,6 +48,9 @@ v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gil
   rejects, so protection stays off there.**
 - `gila code` and `gila hotseat` show gila's name, version and logo in the header.
   It said "Newt" with newt's version, and release packages had newt's logo.
+- Long sessions are shortened by a small model on this machine's CPU, as in newt.
+  gila always used the session's own model, which could stall a turn. Get the
+  small one once with `newt models pull`.
 - Scrolling back in `gila code` and `gila hotseat` shows the session's history.
   The header appeared in the middle of older output.
 - What a turn prints stays in its pane in `gila cowork` and `gila cockpit`

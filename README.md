@@ -40,6 +40,17 @@ bridge cannot be prebuilt portably, so the Python-backed command groups
 delegate to a `gila` from the Python gilabot package if one is on PATH. Build
 from source with `just install` for the in-process bridge.
 
+### Long sessions
+
+gila shortens a long session with a small model on your machine's CPU, so the
+session's own model isn't interrupted. Get it once (about 500 MB):
+
+```bash
+newt models pull
+```
+
+Without it gila uses the session's model and says so.
+
 ### Speech
 
 `gila voice` speaks text, transcribes the microphone and lists audio devices.
