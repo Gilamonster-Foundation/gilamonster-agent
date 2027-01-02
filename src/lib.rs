@@ -81,6 +81,7 @@ pub mod hotseat;
 pub mod launch;
 pub mod manifest;
 pub mod mcp_server;
+pub mod members;
 #[cfg(feature = "python-bridge")]
 pub mod python_bridge;
 pub mod scrybe;

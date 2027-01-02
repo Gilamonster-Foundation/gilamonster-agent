@@ -29,8 +29,8 @@ use gilamonster_agent::hotseat::{compose_hotseat_config, hotseat_notice, triage_
 use gilamonster_agent::session_config::{operator_cards_dir, SessionConfig};
 use gilamonster_agent::{
     brand, capabilities, carried, code_path, display, follow_no_target_report, follow_target,
-    helper_server, helpers, launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli,
-    Command, DisplayCmd,
+    helper_server, helpers, launch, matrix_report, mcp_server, members, solve, CapabilitiesCmd,
+    Cli, Command, DisplayCmd,
 };
 mod cmds;
 use cmds::*;
@@ -1511,11 +1511,17 @@ fn run_code_with_caps(path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
             config_dir.as_deref(),
         )?);
     }
+    // `for_helpers` outlives the session, so its members can read it.
+    let members = for_helpers.as_ref().and_then(|config| {
+        members::host(&workspace, &base, &config.path())
+            .inspect_err(|reason| eprintln!("→ gila: can't shepherd a flock here: {reason:#}"))
+            .ok()
+    });
     let config = capabilities::compose_agent_mcp(base, entries);
     let session = SessionConfig::write(&config, cards.as_deref())?;
     std::env::set_var("NEWT_CONFIG", session.path());
     if mounted > 0 {
         eprintln!("→ gila: mounted {mounted} capability MCP server(s) as agent tools");
     }
-    newt_tui::run_code(code_path(&path), false, None, None, None, None)
+    newt_tui::run_code(code_path(&path), false, None, None, members, None)
 }
