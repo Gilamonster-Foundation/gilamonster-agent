@@ -8,7 +8,7 @@ their historical tags **`v0.1.0`** ≡ v0.3.1 and **`v0.2.0`** ≡ v0.3.2). As o
 airframe (see the v0.4.0 entry and ROADMAP's renumbering note); the unshipped
 cockpit milestones continue inside 0.4.x.
 
-## Unreleased — v0.6.0
+## v0.6.0
 
 Requires Rust 1.98 to build. Runs on newt `299553bb`, which has changes that
 v0.9.1 does not. Plan: [epic #103](https://github.com/Gilamonster-Foundation/gilamonster-agent/issues/103).
