@@ -31,28 +31,29 @@ pub mod carried;
 pub mod chain;
 pub mod cli;
 pub mod cockpit;
+pub use cmds::{
+    gila_board, gila_commit_msg, gila_daily, gila_ideas, gila_logs, gila_meeting, gila_projects,
+    gila_prompt, gila_status, gila_todos, gila_update, gila_version,
+};
 // The cockpit family lives under `cockpit/`; re-exported here so the
 // historical top-level paths (gilamonster_agent::keys, ::pty, ::layout, …)
 // keep working unchanged.
 pub use cockpit::{cockpit_app, keys, layout, pane_backend, pty};
+pub mod cmds;
 pub mod cowork;
 pub mod delegate;
 pub mod display;
 pub mod docked;
 pub mod fleet;
 pub mod follow;
-pub mod gila_board;
 pub mod gila_cache;
 #[cfg(feature = "native-git")]
 pub mod gila_checkpoint;
-pub mod gila_commit_msg;
 pub mod gila_completion;
-pub mod gila_daily;
 pub mod gila_dev;
 pub mod gila_dock;
 #[cfg(feature = "native-git")]
 pub mod gila_git;
-pub mod gila_ideas;
 pub mod gila_init;
 #[cfg(feature = "native-git")]
 pub mod gila_insights;
@@ -60,16 +61,8 @@ pub mod gila_insights;
 pub mod gila_jupyter;
 #[cfg(feature = "native-git")]
 pub mod gila_log;
-pub mod gila_logs;
-pub mod gila_meeting;
 #[cfg(feature = "jupyter")]
 pub mod gila_pixi;
-pub mod gila_projects;
-pub mod gila_prompt;
-pub mod gila_status;
-pub mod gila_todos;
-pub mod gila_update;
-pub mod gila_version;
 #[cfg(feature = "voice")]
 pub mod gila_voice;
 pub mod gila_worktree;

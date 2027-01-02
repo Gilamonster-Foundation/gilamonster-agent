@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use clap::Parser;
+use gilamonster_agent::cmds::handlers::*;
 use gilamonster_agent::cowork::{
     render_frame, restore_terminal, setup_terminal, CoworkApp, TerminalGuard, COWORK_SYSTEM_PROMPT,
 };
@@ -32,8 +33,6 @@ use gilamonster_agent::{
     helper_server, helpers, launch, matrix_report, mcp_server, solve, CapabilitiesCmd, Cli,
     Command, DisplayCmd,
 };
-mod cmds;
-use cmds::*;
 
 use newt_core::agentic::{TurnDriver, TurnDriverConfig};
 use newt_core::MemMessage;
