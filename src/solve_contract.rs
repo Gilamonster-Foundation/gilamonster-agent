@@ -6,7 +6,7 @@ use crate::build_info;
 
 pub const CONTRACT_VERSION: &str = "1";
 pub const AGENT: &str = "gilamonster-agent";
-pub const AIRFRAME_REVISION: &str = "eab53bc2";
+pub const AIRFRAME_REVISION: &str = "299553bb";
 
 pub struct ContractInputs<'a> {
     pub requested_model: &'a str,
