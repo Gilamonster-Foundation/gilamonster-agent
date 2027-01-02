@@ -53,11 +53,12 @@ required-features = ["jupyter-test-fixture"]
 # A binary never needs crates.io, so the git-dep is the correct *permanent*
 # shape, not a stopgap. For LOCAL dev a git-ignored `.cargo/config.toml`
 # overlays these onto the local newt checkout (see .cargo/config.toml.template);
-# CI uses the pinned `rev` below. The rev is newt-agent eab53bc2, from main on
-# 2027-01-01. It has four changes that gila needs and newt's v0.9.1 tag lacks
-# (newt-agent#4021, #4022, #4023 and #4026). Pinning v0.9.1 would bring back
-# agent-bridle, which gila must not carry (#105). newt's default features add
-# it too, so they are off here. tests/dependencies.rs checks that.
+# CI uses the pinned `rev` below. The rev is newt-agent 299553bb, from main on
+# 2027-01-01. It has changes that gila needs and newt's v0.9.1 tag lacks
+# (newt-agent#4021, #4022, #4023, #4026, #4038, #4042 and #4043). Pinning
+# v0.9.1 would bring back agent-bridle, which gila must not carry (#105).
+# newt's default features add it too, so they are off here.
+# tests/dependencies.rs checks that.
 #
 # newt-tui pulls the lean chat + agentic-coding TUI (and, transitively,
 # newt-core / newt-inference / newt-tools / newt-skills / newt-mcp-client).
@@ -70,7 +71,7 @@ required-features = ["jupyter-test-fixture"]
 # scrolls, and shows the pinned header in the middle of older output.
 # `embedded` shortens a long session with a small model on this machine's CPU.
 # Without it that work goes to the session's own model and can stall a turn.
-newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["embedded", "live-spill", "mesh", "rich-tui"] }
+newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "299553bb", default-features = false, features = ["embedded", "live-spill", "mesh", "rich-tui"] }
 # The cowork foundation (newt PR #310 / issue #308): the redaction-gated
 # `ShellObservation` seam, the non-blocking `TurnDriver` (submit_observation /
 # submit / poll / cancel), and `transcript_lines`. `gila follow` consumes these
@@ -78,17 +79,17 @@ newt-tui = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev =
 # built once in newt-core, gila only feeds it. The attenuation-only `Caveats`
 # lattice (re-exported from newt-core) is what clamps follow to a read-only
 # posture. Same pinned rev as the rest of the airframe.
-newt-core = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false, features = ["ast", "markdown"] }
+newt-core = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "299553bb", default-features = false, features = ["ast", "markdown"] }
 # The object-capability identity layer — signed, attenuation-only AgentKey
 # caveats. Shared with newt so the whole matrix runs under one capability model.
-newt-identity = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false }
+newt-identity = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "299553bb", default-features = false }
 
 # The caveat extension traits and the mode/preset config types, split out of
 # newt-core upstream. Same pinned rev.
-newt-policy = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2" }
+newt-policy = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "299553bb" }
 # The MCP server entry types gila writes into session configs, also split out of
 # newt-core upstream. Same pinned rev.
-newt-mcp-config = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2" }
+newt-mcp-config = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "299553bb" }
 
 # --- Local ---------------------------------------------------------------------
 anyhow = "1"
@@ -97,7 +98,7 @@ tokio = { version = "1", features = ["full"] }
 # newt's MCP client — `gila capabilities check` connects to a capability's MCP
 # server over the SAME stdio JSON-RPC transport the inherited TUI uses, so the
 # check exercises the real path, not a re-implementation. Same pinned rev.
-newt-mcp-client = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "eab53bc2", default-features = false }
+newt-mcp-client = { git = "https://github.com/Gilamonster-Foundation/newt-agent", rev = "299553bb", default-features = false }
 # Local speech for the `voice` feature, pinned to agent-voice main.
 agent-voice = { git = "https://github.com/Gilamonster-Foundation/agent-voice", rev = "c9fcf9cf13fc7b05af0806132fd684eb22803025", optional = true }
 # `gila capabilities check` builds tool-call arguments and reads MCP results.
