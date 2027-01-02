@@ -935,5 +935,4 @@ mod tests {
         assert!(report.contains("HOME unset"));
         assert!(report.contains("extension layer"));
     }
-
 }

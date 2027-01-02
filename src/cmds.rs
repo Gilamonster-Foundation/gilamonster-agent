@@ -165,9 +165,8 @@ pub fn run_commit_msg(message: String, file: bool) -> anyhow::Result<()> {
 }
 
 pub fn run_completion(shell: String) -> anyhow::Result<()> {
-    let sh = gilamonster_agent::gila_completion::Shell::parse(&shell).ok_or_else(|| {
-        anyhow::anyhow!("unsupported shell `{shell}` (supported: bash, zsh)")
-    })?;
+    let sh = gilamonster_agent::gila_completion::Shell::parse(&shell)
+        .ok_or_else(|| anyhow::anyhow!("unsupported shell `{shell}` (supported: bash, zsh)"))?;
     print!(
         "{}",
         gilamonster_agent::gila_completion::completion_script(sh)
@@ -290,4 +289,3 @@ pub fn run_worktree(cmd: gilamonster_agent::WorktreeCmd) -> anyhow::Result<()> {
     }
     Ok(())
 }
-

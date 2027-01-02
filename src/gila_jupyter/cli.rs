@@ -19,7 +19,6 @@ use super::server::*;
 #[cfg(windows)]
 use super::windows::*;
 
-
 /// `gila jupyter …` subcommands. The whole enum (and the `Jupyter` arm of the
 /// top-level `Command`) is compiled out unless the `jupyter` feature is on.
 #[derive(clap::Subcommand, Debug, PartialEq, Eq)]

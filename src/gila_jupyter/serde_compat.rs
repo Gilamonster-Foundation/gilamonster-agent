@@ -19,7 +19,6 @@ use super::server::*;
 #[cfg(windows)]
 use super::windows::*;
 
-
 pub(crate) mod instance_id_serde {
     use serde::{Deserialize, Deserializer, Serializer};
 

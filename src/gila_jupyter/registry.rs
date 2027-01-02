@@ -369,7 +369,11 @@ pub(crate) fn acquire_exclusive_lock_with(
     }
 }
 
-pub(crate) fn atomic_write_registry_with<F>(path: &Path, registry: &RegistryFile, writer: F) -> Result<()>
+pub(crate) fn atomic_write_registry_with<F>(
+    path: &Path,
+    registry: &RegistryFile,
+    writer: F,
+) -> Result<()>
 where
     F: FnOnce(&mut fs::File, &[u8]) -> io::Result<()>,
 {

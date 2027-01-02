@@ -19,7 +19,6 @@ use super::server::*;
 #[cfg(windows)]
 use super::windows::*;
 
-
 /// Platform-neutral environment required to locate and render Jupyter.  The
 /// child starts from `env_clear`; proxy variables, `PYTHON*`, and every
 /// Gila/Newt/operator secret therefore remain absent.
@@ -59,7 +58,6 @@ pub(crate) fn copy_safe_child_environment(command: &mut Command) {
 }
 
 // ---- Registry Store (B1a) -----------------------------------------------
-
 
 // ---- Durable Logs & Process Management (B2a) ----------------------------
 
@@ -233,7 +231,8 @@ pub(crate) const LOG_REDACTION_OVERLAP_CAP: usize = AUTH_SECRET_INPUT_CAP * 3;
 /// Retain enough bytes before the visible tail to recognize a maximum-sized
 /// secret that straddles the final 8 KiB boundary. Redaction happens before the
 /// visible tail is truncated.
-pub(crate) const LOG_DIAGNOSTIC_RETAIN_CAP: usize = LOG_DIAGNOSTIC_TAIL_CAP + LOG_REDACTION_OVERLAP_CAP;
+pub(crate) const LOG_DIAGNOSTIC_RETAIN_CAP: usize =
+    LOG_DIAGNOSTIC_TAIL_CAP + LOG_REDACTION_OVERLAP_CAP;
 pub const LOG_PARTIAL_LINE_CAP: usize = 8 * 1024;
 pub(crate) const START_LOG_CREATE_ATTEMPTS: usize = 16;
 pub(crate) const LOG_SCAN_CHUNK_SIZE: usize = 4 * 1024;
@@ -529,7 +528,10 @@ pub(crate) fn validate_opened_log(
 }
 
 #[cfg(windows)]
-pub(crate) fn validate_windows_file_identity(expected: &fs::File, candidate: &fs::File) -> io::Result<()> {
+pub(crate) fn validate_windows_file_identity(
+    expected: &fs::File,
+    candidate: &fs::File,
+) -> io::Result<()> {
     if windows_private::file_identity(expected)? != windows_private::file_identity(candidate)? {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -539,7 +541,10 @@ pub(crate) fn validate_windows_file_identity(expected: &fs::File, candidate: &fs
     Ok(())
 }
 
-pub(crate) fn validate_open_file_identity(expected: &fs::File, candidate: &fs::File) -> io::Result<()> {
+pub(crate) fn validate_open_file_identity(
+    expected: &fs::File,
+    candidate: &fs::File,
+) -> io::Result<()> {
     validate_file_identity(&expected.metadata()?, &candidate.metadata()?)?;
     #[cfg(windows)]
     validate_windows_file_identity(expected, candidate)?;
