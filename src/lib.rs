@@ -31,7 +31,10 @@ pub mod carried;
 pub mod chain;
 pub mod cli;
 pub mod cockpit;
-pub mod cockpit_app;
+// The cockpit family lives under `cockpit/`; re-exported here so the
+// historical top-level paths (gilamonster_agent::keys, ::pty, ::layout, …)
+// keep working unchanged.
+pub use cockpit::{cockpit_app, keys, layout, pane_backend, pty};
 pub mod cowork;
 pub mod delegate;
 pub mod display;
@@ -74,13 +77,9 @@ pub mod gila_wsl;
 pub mod helper_server;
 pub mod helpers;
 pub mod hotseat;
-pub mod keys;
 pub mod launch;
-pub mod layout;
 pub mod manifest;
 pub mod mcp_server;
-pub mod pane_backend;
-pub mod pty;
 #[cfg(feature = "python-bridge")]
 pub mod python_bridge;
 pub mod scrybe;
